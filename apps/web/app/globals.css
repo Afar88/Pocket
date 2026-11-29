@@ -204,3 +204,4 @@ button.danger { background: #7d2936; border: 1px solid #b4404c; box-shadow: none
   .toast-stack { top: calc(8px + env(safe-area-inset-top)); width: calc(100vw - 20px); }
   .toast { padding: 9px 10px; font-size: 12px; }
 }
+.send-box { margin-top: 12px; } .send-form { margin-top: 10px; display: grid; gap: 8px; } .send-form input, .send-form select { width: 100%; }

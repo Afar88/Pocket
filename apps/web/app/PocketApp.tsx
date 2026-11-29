@@ -499,6 +499,13 @@ export default function PocketApp() {
   // Raw USDT balance, for the "not enough USDT" notice on each pocket.
   const [usdtBalanceRaw, setUsdtBalanceRaw] = useState<bigint | null>(null);
   const [celoBalance, setCeloBalance] = useState("—");
+  const [celoBalanceRaw, setCeloBalanceRaw] = useState<bigint | null>(null);
+  // Send: move USDT or CELO straight out of the wallet with the owner passkey.
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sendTo, setSendTo] = useState("");
+  const [sendAsset, setSendAsset] = useState<"USDT" | "CELO">("USDT");
+  const [sendAmount, setSendAmount] = useState("");
+  const [sendFeeNote, setSendFeeNote] = useState("");
   const [usdtDecimals, setUsdtDecimals] = useState(6);
   const [spendMeter, setSpendMeter] = useState<{ used: bigint; cap: bigint } | null>(null);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
@@ -711,6 +718,60 @@ export default function PocketApp() {
     return { client: restored.client, activeWallet: restored.wallet, registry: registryAddress as Address };
   }
 
+  // A plain transfer out of the wallet. USDT pays its fee in USDT and CELO in
+  // CELO, so "Max" can leave a wallet empty. No agent key or keystore is used.
+  function buildSendCall(asset: "USDT" | "CELO", to: Address, amount: bigint) {
+    if (asset === "CELO") return { to, data: "0x" as Hex, value: amount };
+    return {
+      to: CELO_USDT,
+      data: encodeFunctionData({ abi: [{ type: "function", name: "transfer", stateMutability: "nonpayable", inputs: [{ name: "to", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ name: "", type: "bool" }] }] as const, functionName: "transfer", args: [to, amount] }),
+      value: 0n
+    };
+  }
+  function sendDecimals(asset: "USDT" | "CELO") { return asset === "CELO" ? 18 : usdtDecimals; }
+  function sendFeeToken(asset: "USDT" | "CELO"): Address { return (asset === "CELO" ? NATIVE_TOKEN : CELO_USDT) as Address; }
+
+  async function fillMaxSend() {
+    setBusy(true); setError(""); setSendFeeNote("");
+    try {
+      const to = (isAddress(sendTo) ? sendTo : wallet?.address) as Address | undefined;
+      if (!to) throw new Error("Sign in first.");
+      const balance = sendAsset === "CELO" ? celoBalanceRaw : usdtBalanceRaw;
+      if (balance === null || balance <= 0n) throw new Error("Nothing to send.");
+      const { client, activeWallet } = await ensureWriteWallet();
+      const quote = await client.quoteExecute({ wallet: activeWallet, signer: activeWallet.signer, calls: [buildSendCall(sendAsset, to, balance / 2n)], feeToken: sendFeeToken(sendAsset) });
+      // Altana wants its worst-case fee covered, so Max leaves exactly that.
+      const max = balance - quote.fee - quote.value;
+      if (max <= 0n) throw new Error("The fee (" + formatUnits(quote.fee, sendDecimals(sendAsset)) + " " + sendAsset + ") is more than the balance.");
+      setSendAmount(formatUnits(max, sendDecimals(sendAsset)));
+      setSendFeeNote("Leaves " + formatUnits(quote.fee, sendDecimals(sendAsset)) + " " + sendAsset + " for Altana's maximum fee. The unused part stays in your wallet.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally { setBusy(false); }
+  }
+
+  async function sendFunds() {
+    setBusy(true); setError("");
+    try {
+      if (!isAddress(sendTo)) throw new Error("Enter a valid Celo address to send to.");
+      const amount = parseUnits(sendAmount || "0", sendDecimals(sendAsset));
+      if (amount <= 0n) throw new Error("Enter an amount above 0.");
+      await startActionProgress("Send " + sendAsset, ["Opening passkey…", "Sending"]);
+      const { client, activeWallet } = await ensureWriteWallet();
+      if (sendTo.toLowerCase() === activeWallet.address.toLowerCase()) throw new Error("That's this wallet's own address.");
+      advanceProgress(1);
+      const result = await client.execute({ wallet: activeWallet, signer: activeWallet.signer, calls: [buildSendCall(sendAsset, sendTo as Address, amount)], feeToken: sendFeeToken(sendAsset) });
+      if (result.status !== "CONFIRMED" || !result.transactionHash) throw new Error("Altana didn't confirm the send: " + result.status);
+      setMessage("Sent " + sendAmount + " " + sendAsset + ".");
+      setSendAmount(""); setSendFeeNote("");
+      await refresh();
+      finishProgress();
+    } catch (reason) {
+      stopProgress();
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally { setBusy(false); }
+  }
+
   // Owner actions ask Altana for a fee quote first, so a refusal names its
   // reason (fee short, extra CELO needed) instead of a bare "FAILED (300)".
   // USDT pays by default; when the USDT quote is refused or short, the action
@@ -826,6 +887,7 @@ export default function PocketApp() {
         publicClient.getBlockNumber(),
         publicClient.getBalance({ address: wallet.address })
       ]);
+      setCeloBalanceRaw(nativeBalance);
       setCeloBalance(Number(formatUnits(nativeBalance, 18)).toLocaleString("en-US", { maximumFractionDigits: 4 }));
       setUsdtDecimals(Number(tokenDecimals));
       setUsdtBalance(formatUnits(balance, Number(tokenDecimals)));
@@ -1598,6 +1660,18 @@ export default function PocketApp() {
           <div className="balance">{usdtBalance === "—" ? "—" : usdtBalance + " USDt"}</div>
           {wallet && <p className="meta">CELO for fees: {celoBalance === "—" ? "—" : celoBalance + " CELO"} <Info text={setupFee ? "New wallets pay about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") once for Altana setup: one fee for the first pocket, one for the agent key. Each new agent key costs about half that again." : "CELO pays Altana's setup fees and network fees."} /></p>}
           {wallet && <p className="meta">Wallet: <code>{wallet.address}</code> <button type="button" className="secondary" onClick={() => void copyAddress(wallet.address)}>{copied ? "Copied" : "Copy"}</button></p>}
+          {wallet && !walletPending && <div className="send-box">
+            <button type="button" className="secondary" onClick={() => setSendOpen(!sendOpen)}>{sendOpen ? "Close send" : "Send"}</button>
+            {sendOpen && <div className="send-form">
+              <label>To (Celo address)</label><input value={sendTo} onChange={(e) => setSendTo(e.target.value.trim())} placeholder="0x…" />
+              <div className="row">
+                <div><label>Asset</label><select value={sendAsset} onChange={(e) => { setSendAsset(e.target.value as "USDT" | "CELO"); setSendAmount(""); setSendFeeNote(""); }}><option value="USDT">USDT</option><option value="CELO">CELO</option></select></div>
+                <div><label>Amount</label><input value={sendAmount} onChange={(e) => setSendAmount(e.target.value)} inputMode="decimal" /></div>
+              </div>
+              <button type="button" className="secondary" disabled={busy} onClick={() => void fillMaxSend()}>Max</button> <button type="button" disabled={busy || !sendTo || !sendAmount} onClick={() => void sendFunds()}>Send {sendAsset}</button>
+              <p className="small">USDT sends pay their fee in USDT, and CELO sends pay in CELO. To empty the wallet, send USDT first, then CELO. {sendFeeNote}</p>
+            </div>}
+          </div>}
           {wallet && walletPending && <div className="notice">Not active yet. Add a little USDt{setupFee ? ", plus about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") for Altana's one-time setup" : ", plus CELO for Altana's one-time setup"}. Then create a pocket here. Until then, only this browser can open this wallet.</div>}
         </div>
         <div className="actions">
