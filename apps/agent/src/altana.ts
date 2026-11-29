@@ -11,7 +11,8 @@ import {
   CELO_CHAIN_ID,
   ALTANA_KEYSTORE_ABI,
   openSealed,
-  POCKET_AGENT_ID
+  POCKET_AGENT_ID,
+  type TextileTakerProof
 } from "@pocket/core";
 import {
   getAddress,
@@ -22,7 +23,7 @@ import {
 import { assertAttributionTag, type AgentConfig } from "./config.js";
 import type { PocketRecord, ExecuteResult } from "./types.js";
 
-export type AgentSession = Session;
+export type AgentSession = Session & { takerProof?: TextileTakerProof };
 
 /** Onchain code for Pocket's ERC-8004 agent identity, sent after the app tag. */
 export const POCKET_AGENT_CODE = "pocket_agent_" + POCKET_AGENT_ID.toString();
@@ -55,7 +56,8 @@ export async function createPocketSession(
   const signer = signerFromPrivateKey(sessionKey);
   const stored = JSON.parse(pocket.serializedSession) as SerializedSession;
   // deserializeSession refuses a signer that does not match the stored key.
-  const session = deserializeSession(stored, signer);
+  const session = deserializeSession(stored, signer) as AgentSession;
+  session.takerProof = (stored as { takerProof?: TextileTakerProof }).takerProof;
 
   if (session.walletAddress.toLowerCase() !== pocket.agent.toLowerCase()) {
     // A pocket owner cannot point the worker at another wallet's sealed grant:
