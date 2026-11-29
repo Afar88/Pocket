@@ -1514,7 +1514,7 @@ export default function PocketApp() {
     <main>
       <header>
         <div className="brand">
-          <div className="mark">P</div>
+          <img className="mark" src="/pocket-logo.png" alt="Pocket logo" width={44} height={44} />
           <div>
             <h1>Pocket</h1>
             <p className="sub">Your money. Your rules. Celo mainnet.</p>

@@ -94,12 +94,13 @@ export default function PocketReceipt({ pocketId, txHash }: { pocketId: string; 
 
         const currency = POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === paid!.payoutToken.toLowerCase());
         if (!currency) throw new Error("The payout token is not in Pocket's verified currency list.");
+        // Read the pocket at the latest block, not the payment's block — free
+        // RPC endpoints reject archive eth_call, and owner/recipient never change.
         const pocket = await client.readContract({
           address: config.registryAddress as Address,
           abi: POCKET_REGISTRY_ABI,
           functionName: "getPocket",
-          args: [BigInt(pocketId)],
-          blockNumber: txReceipt.blockNumber
+          args: [BigInt(pocketId)]
         });
         const transferVerified = txReceipt.logs.some((log) => {
           if (log.address.toLowerCase() !== paid!.payoutToken.toLowerCase()) return false;
