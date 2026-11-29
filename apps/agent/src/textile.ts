@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Address, Hex } from "viem";
 import type { Client } from "@altananetwork/sdk";
-import { CELO_CHAIN_ID, CELO_USDT, TEXTILE_REACTOR, currencyByToken } from "@pocket/core";
+import { CELO_CHAIN_ID, CELO_USDT, TEXTILE_PROOF_MAX_AGE_MS, TEXTILE_REACTOR, currencyByToken, type TextileTakerProof } from "@pocket/core";
 import type { AgentSession } from "./altana.js";
 import type { FirmQuote, PocketRecord, TxRequest } from "./types.js";
 
@@ -40,11 +40,21 @@ export class TextileClient {
     while (true) {
       // A partner API key replaces the takerProof signature entirely: Textile
       // skips the ERC-1271 control check for keyed callers.
-      let takerProof: { nonce: Hex; issuedAt: number; signature: Hex } | undefined;
+      let takerProof: TextileTakerProof | undefined;
       if (!this.apiKey) {
+        const session = await this.getSession(pocket);
+        // Prefer the owner-signed proof stored with the session: a super-admin
+        // signature verifies from any verifier address, while a session-signed
+        // proof only verifies from approved checkers.
+        const stored = session.takerProof;
+        if (stored) {
+          if (Date.now() - stored.issuedAt > TEXTILE_PROOF_MAX_AGE_MS) {
+            throw new Error("The stored Textile proof is over 11 hours old; the owner must tap 'Repair signature checks' in the app to refresh it.");
+          }
+          takerProof = stored;
+        } else {
         const nonce = ("0x" + randomBytes(32).toString("hex")) as Hex;
         const issuedAt = Date.now();
-        const session = await this.getSession(pocket);
         const signature = await this.altanaClient.signOrderTypedData({
           session,
           typedData: {
@@ -55,6 +65,7 @@ export class TextileClient {
           }
         });
         takerProof = { nonce, issuedAt, signature };
+        }
       }
       const response = await fetch(API + "/rfq/request", {
         method: "POST", headers: {

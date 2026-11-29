@@ -1,4 +1,4 @@
-import type { Address } from "viem";
+import type { Address, Hex } from "viem";
 
 export const CELO_CHAIN_ID = 42220;
 export const CELO_RPC_DEFAULT = "https://forno.celo.org";
@@ -25,6 +25,18 @@ export const TEXTILE_VAULT_EXECUTOR = "0x01b006d5c687bde182aa36F542f1f014144742e
 export const OPEN_SIGNATURE_CHECKER = "0x0000000000000000000000000000000000000000" as Address;
 /** Every ERC-1271 checker the session approves: settlement contracts plus the open reader. */
 export const SIGNATURE_CHECKERS = [TEXTILE_REACTOR, TEXTILE_VAULT_EXECUTOR, PERMIT2, OPEN_SIGNATURE_CHECKER] as const;
+
+/** EIP-712 challenge Textile accepts as takerProof (docs: "Proof of control"). */
+export const TEXTILE_TAKER_TYPES = { TakerControl: [
+  { name: "taker", type: "address" }, { name: "chainId", type: "uint256" },
+  { name: "nonce", type: "bytes32" }, { name: "issuedAt", type: "uint256" }
+] } as const;
+
+/** A proof signed by the wallet owner; a nonceSecret stretches validity to ~12h. */
+export type TextileTakerProof = { nonce: Hex; issuedAt: number; signature: Hex; nonceSecret?: Hex };
+
+/** Textile honours a verified nonce-secret proof for about 12h; refresh at 11h. */
+export const TEXTILE_PROOF_MAX_AGE_MS = 11 * 60 * 60 * 1000;
 export const ERC8004_IDENTITY_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" as Address;
 /** Pocket's agent on the ERC-8004 identity registry (registered 2026-11-25). */
 export const POCKET_AGENT_ID = 10132n;

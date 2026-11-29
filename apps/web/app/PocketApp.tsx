@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createClient,
   serializeSession,
+  signOrderTypedData,
   buildSetCheckerApprovalCall,
   keyHashForSessionOrKey,
   CELO,
@@ -18,6 +19,8 @@ import {
   parseUnits,
   zeroHash,
   toEventSelector,
+  bytesToHex,
+  keccak256,
   type Address,
   type Hex
 } from "viem";
@@ -43,7 +46,9 @@ import {
   TEXTILE_REACTOR,
   TEXTILE_VAULT_EXECUTOR,
   PERMIT2,
-  SIGNATURE_CHECKERS
+  SIGNATURE_CHECKERS,
+  TEXTILE_TAKER_TYPES,
+  type TextileTakerProof
 } from "@pocket/core";
 
 type AppConfig = {
@@ -1217,6 +1222,25 @@ export default function PocketApp() {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally { setBusy(false); }
   }
+  // The wallet owner is a super-admin key, so its ERC-1271 signature verifies
+  // from ANY caller — no checker approval needed. Signing TakerControl with it
+  // produces a takerProof Textile accepts for ~12 hours via the nonce secret.
+  async function signTextileProof(activeWallet: { address: Address; signer: unknown }): Promise<TextileTakerProof> {
+    const nonceSecret = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+    const nonce = keccak256(nonceSecret);
+    const issuedAt = Date.now();
+    const signature = await signOrderTypedData(
+      { signer: activeWallet.signer, walletAddress: activeWallet.address } as Parameters<typeof signOrderTypedData>[0],
+      {
+        domain: { name: "Textile Taker Control", version: "1", chainId: CELO_CHAIN_ID },
+        types: TEXTILE_TAKER_TYPES,
+        primaryType: "TakerControl",
+        message: { taker: activeWallet.address, chainId: BigInt(CELO_CHAIN_ID), nonce, issuedAt: BigInt(issuedAt) }
+      }
+    );
+    return { nonce, issuedAt, signature, nonceSecret };
+  }
+
   async function grantSession() {
     setBusy(true); setError("");
     try {
@@ -1302,7 +1326,7 @@ export default function PocketApp() {
       // The session private key stays out of the browser: it is sealed to the
       // agent's X25519 public key and only the ciphertext goes onchain.
       const encryptedSessionKey = sealToAgent(config.agentEncPublicKey as Hex, secret);
-      const serializedSession = JSON.stringify(serializeSession(session));
+      const serializedSession = JSON.stringify({ ...serializeSession(session), takerProof: await signTextileProof(activeWallet) });
       const meta: SessionMeta = {
         publicKey: session.publicKey,
         keyId: session.keyId,
@@ -1424,16 +1448,35 @@ export default function PocketApp() {
     setBusy(true); setError("");
     try {
       await startActionProgress("Repair signature checks", [
-        "Opening passkey…", "Approving Textile checkers"
+        "Opening passkey…", "Approving Textile checkers", "Signing Textile proof", "Saving proof to Celo"
       ]);
       if (!sessionMeta) throw new Error("No saved session key is available in this browser.");
+      const { registry } = requireWriteSetup();
       advanceProgress(1);
       const { activeWallet } = await ensureWriteWallet();
-      const calls = SIGNATURE_CHECKERS.map((checker) =>
-        buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true })
-      );
+      advanceProgress(2);
+      // The owner is a super-admin key, so the wallet accepts its ERC-1271
+      // signature from ANY caller — this proof survives Textile's verifier no
+      // matter which address calls isValidSignature. Re-signed each repair.
+      const stored = JSON.parse(sessionMeta.serializedSession) as Record<string, unknown>;
+      stored.takerProof = await signTextileProof(activeWallet);
+      const serializedSession = JSON.stringify(stored);
+      const calls = [
+        ...SIGNATURE_CHECKERS.map((checker) =>
+          buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true })
+        ),
+        ...activePockets.map((p) => ({
+          to: registry,
+          data: encodeFunctionData({
+            abi: POCKET_REGISTRY_ABI,
+            functionName: "approveAgent",
+            args: [p.id, activeWallet.address as Address, sessionMeta.keyId, BigInt(sessionMeta.expiry - SESSION_SKIP_GRACE_SECONDS), BigInt(sessionMeta.usdtDailyCap), p.payoutDailyCap, sessionMeta.encryptedSessionKey, serializedSession]
+          }),
+          value: 0n
+        }))
+      ];
       await sendOwnerCalls(calls);
-      setMessage("Signature checks repaired. The next agent run can quote again.");
+      setMessage("Signature checks repaired and Textile proof refreshed. The next agent run can quote again.");
       finishProgress();
     } catch (reason) {
       stopProgress();
