@@ -705,7 +705,8 @@ export default function PocketApp() {
     const result = await client.execute({
       wallet: activeWallet,
       signer: activeWallet.signer,
-      calls: [...calls]
+      calls: [...calls],
+      feeToken: CELO_USDT
     });
     if (result.status !== "CONFIRMED" || !result.transactionHash) {
       throw new Error("Altana wallet action did not confirm: " + result.status);
@@ -1291,7 +1292,8 @@ export default function PocketApp() {
         sessionSigner,
         permissions,
         expiry,
-        chainId: CELO_CHAIN_ID
+        chainId: CELO_CHAIN_ID,
+        feeToken: CELO_USDT
       });
       advanceProgress(3);
 
@@ -1328,7 +1330,7 @@ export default function PocketApp() {
       if (payoutTokens.some((token) => token.toLowerCase() !== CELO_USDT.toLowerCase())) {
         advanceProgress(3);
         for (const checker of [TEXTILE_REACTOR, PERMIT2]) {
-          const checkerApproval = await client.approveSignatureChecker({ wallet: activeWallet, signer: activeWallet.signer, session, checker, chainId: CELO_CHAIN_ID });
+          const checkerApproval = await client.approveSignatureChecker({ wallet: activeWallet, signer: activeWallet.signer, session, checker, chainId: CELO_CHAIN_ID, feeToken: CELO_USDT });
           if (checkerApproval.status !== "CONFIRMED") throw new Error("Signature-checker approval did not confirm for " + checker + ": " + checkerApproval.status);
         }
       }
@@ -1383,7 +1385,8 @@ export default function PocketApp() {
       const revoked = await client.revokeSession({
         wallet: activeWallet,
         signer: activeWallet.signer,
-        session: sessionMeta.publicKey
+        session: sessionMeta.publicKey,
+        feeToken: CELO_USDT
       });
       if (revoked.status !== "revoked") {
         throw new Error("Altana did not confirm revocation. Check the returned session status before continuing.");
