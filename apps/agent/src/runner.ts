@@ -18,6 +18,9 @@ export type RunnerDeps = {
   listPockets: () => Promise<PocketRecord[]>;
   isSessionValid: (pocket: PocketRecord) => Promise<boolean>;
   getQuote: (pocket: PocketRecord) => Promise<FirmQuote>;
+  // Cheap onchain checks before an FX quote is requested, so a pocket that can
+  // never settle fails with a readable reason instead of a Textile API error.
+  preflightFx?: (pocket: PocketRecord) => Promise<void>;
   allowance: (wallet: Address, spender: Address) => Promise<bigint>;
   execute: (pocket: PocketRecord, calls: readonly { to: Address; data: Hex; value: bigint }[]) => Promise<ExecuteResult>;
   verifyAttribution: (hash: Hex) => Promise<boolean | null>;
@@ -129,6 +132,7 @@ export async function runDuePockets(deps: RunnerDeps, attributionTag: string): P
           continue;
         }
       } else {
+        if (deps.preflightFx) await deps.preflightFx(pocket);
         try {
           quote = await deps.getQuote(pocket);
         } catch (error) {
