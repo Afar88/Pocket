@@ -114,7 +114,7 @@ async function main() {
   const getSession = async (pocket: PocketRecord) =>
     createPocketSession(config, publicClient, pocket);
 
-  const textile = new TextileClient(altanaClient, getSession);
+  const textile = new TextileClient(altanaClient, getSession, config.textileApiKey);
 
   const runnerDeps = {
     now: () => Date.now(),

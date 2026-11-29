@@ -30,6 +30,8 @@ export type AgentConfig = {
   rpcUrl: string;
   attributionTag: string;
   registryAddress: Address;
+  /** Partner API key for Textile; when set, takerProof is skipped entirely. */
+  textileApiKey?: string;
 };
 
 // The payment loop only reports the agent's public identity. Prefer the public
@@ -70,7 +72,8 @@ export function readAgentConfig(env: NodeJS.ProcessEnv = process.env): AgentConf
     // Preserve the exact value supplied by the deployment environment. Validation
     // rejects whitespace or invalid characters instead of silently changing the code.
     attributionTag: env.ATTRIBUTION_TAG ?? "",
-    registryAddress: getAddress(rawRegistry)
+    registryAddress: getAddress(rawRegistry),
+    textileApiKey: (env.TEXTILE_API_KEY ?? "").trim() || undefined
   };
 }
 

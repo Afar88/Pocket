@@ -28,7 +28,8 @@ function describeUsdtAmount(amount: bigint): string {
 export class TextileClient {
   constructor(
     private readonly altanaClient: Pick<Client, "signOrderTypedData">,
-    private readonly getSession: (pocket: PocketRecord) => Promise<AgentSession>
+    private readonly getSession: (pocket: PocketRecord) => Promise<AgentSession>,
+    private readonly apiKey?: string
   ) {}
 
   async requestFirmQuote(pocket: PocketRecord): Promise<FirmQuote> {
@@ -37,25 +38,34 @@ export class TextileClient {
     const amountTried = describeUsdtAmount(pocket.amountUsdt);
     let retriedTakerControl = false;
     while (true) {
-      const nonce = ("0x" + randomBytes(32).toString("hex")) as Hex;
-      const issuedAt = Date.now();
-      const session = await this.getSession(pocket);
-      const signature = await this.altanaClient.signOrderTypedData({
-        session,
-        typedData: {
-          domain: { name: "Textile Taker Control", version: "1", chainId: CELO_CHAIN_ID },
-          types: TAKER_TYPES,
-          primaryType: "TakerControl",
-          message: { taker: pocket.agent, chainId: BigInt(CELO_CHAIN_ID), nonce, issuedAt: BigInt(issuedAt) }
-        }
-      });
+      // A partner API key replaces the takerProof signature entirely: Textile
+      // skips the ERC-1271 control check for keyed callers.
+      let takerProof: { nonce: Hex; issuedAt: number; signature: Hex } | undefined;
+      if (!this.apiKey) {
+        const nonce = ("0x" + randomBytes(32).toString("hex")) as Hex;
+        const issuedAt = Date.now();
+        const session = await this.getSession(pocket);
+        const signature = await this.altanaClient.signOrderTypedData({
+          session,
+          typedData: {
+            domain: { name: "Textile Taker Control", version: "1", chainId: CELO_CHAIN_ID },
+            types: TAKER_TYPES,
+            primaryType: "TakerControl",
+            message: { taker: pocket.agent, chainId: BigInt(CELO_CHAIN_ID), nonce, issuedAt: BigInt(issuedAt) }
+          }
+        });
+        takerProof = { nonce, issuedAt, signature };
+      }
       const response = await fetch(API + "/rfq/request", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: {
+          "Content-Type": "application/json",
+          ...(this.apiKey ? { Authorization: "Bearer " + this.apiKey } : {})
+        },
         signal: AbortSignal.timeout(75_000),
         body: JSON.stringify({
           chainId: CELO_CHAIN_ID, sellToken: CELO_USDT, buyToken: pocket.payoutToken,
           sellAmount: pocket.amountUsdt.toString(), taker: pocket.agent,
-          takerProof: { nonce, issuedAt, signature }
+          ...(takerProof ? { takerProof } : {})
         })
       });
       let body: RfqApiResponse;
@@ -67,7 +77,7 @@ export class TextileClient {
       const data = body.data;
       const reason = data?.reason ?? body.reason ?? body.error?.code ?? body.error?.reason ?? data?.status ?? "unknown response";
       if (response.status === 502 && reason === "taker_control_unverifiable") {
-        if (!retriedTakerControl) { retriedTakerControl = true; continue; }
+        if (!retriedTakerControl && !this.apiKey) { retriedTakerControl = true; continue; }
         throw new Error("Textile returned HTTP 502 taker_control_unverifiable again after one fresh-quote retry; stopped this pocket. Amount tried: " + amountTried + ".");
       }
       if (data?.status === "no_quote") throw new Error("Textile returned no_quote for amount tried: " + amountTried + ". Reason: " + reason + ".");
