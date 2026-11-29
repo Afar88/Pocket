@@ -1476,6 +1476,9 @@ export default function PocketApp() {
         }))
       ];
       await sendOwnerCalls(calls);
+      const meta = { ...sessionMeta, serializedSession };
+      window.localStorage.setItem(sessionStorageKey(activeWallet.address), JSON.stringify(meta));
+      setSessionMeta(meta);
       setMessage("Signature checks repaired and Textile proof refreshed. The next agent run can quote again.");
       finishProgress();
     } catch (reason) {
