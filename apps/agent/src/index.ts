@@ -19,7 +19,8 @@ import {
   POCKET_REGISTRY_ABI,
   TEXTILE_REACTOR,
   TEXTILE_VAULT_EXECUTOR,
-  PERMIT2
+  PERMIT2,
+  SIGNATURE_CHECKERS
 } from "@pocket/core";
 import { readAgentConfig, assertAttributionTag } from "./config.js";
 import { createAltana, createPocketSession, executeSessionCalls } from "./altana.js";
@@ -150,7 +151,7 @@ async function main() {
       }
       const session = await getSession(pocket);
       const checkers = await approvedSignatureCheckers(publicClient as never, pocket.agent, keyHashForSessionOrKey(session));
-      const needed = [TEXTILE_REACTOR, TEXTILE_VAULT_EXECUTOR, PERMIT2].filter((c) => !checkers.some((ok) => ok.toLowerCase() === c.toLowerCase()));
+      const needed = SIGNATURE_CHECKERS.filter((c) => !checkers.some((ok) => ok.toLowerCase() === c.toLowerCase()));
       if (needed.length) {
         throw new Error("Missing approved signature checker(s) " + needed.join(", ") + " for this session key; the owner must revoke and re-grant the session in the web app.");
       }

@@ -42,7 +42,8 @@ import {
   sealToAgent,
   TEXTILE_REACTOR,
   TEXTILE_VAULT_EXECUTOR,
-  PERMIT2
+  PERMIT2,
+  SIGNATURE_CHECKERS
 } from "@pocket/core";
 
 type AppConfig = {
@@ -1330,7 +1331,7 @@ export default function PocketApp() {
       // canonical Permit2 (and may read via the reactor), so approve both.
       if (payoutTokens.some((token) => token.toLowerCase() !== CELO_USDT.toLowerCase())) {
         advanceProgress(3);
-        for (const checker of [TEXTILE_REACTOR, TEXTILE_VAULT_EXECUTOR, PERMIT2]) {
+        for (const checker of SIGNATURE_CHECKERS) {
           const checkerApproval = await client.approveSignatureChecker({ wallet: activeWallet, signer: activeWallet.signer, session, checker, chainId: CELO_CHAIN_ID, feeToken: CELO_USDT });
           if (checkerApproval.status !== "CONFIRMED") throw new Error("Signature-checker approval did not confirm for " + checker + ": " + checkerApproval.status);
         }
@@ -1428,7 +1429,7 @@ export default function PocketApp() {
       if (!sessionMeta) throw new Error("No saved session key is available in this browser.");
       advanceProgress(1);
       const { activeWallet } = await ensureWriteWallet();
-      const calls = [TEXTILE_REACTOR, TEXTILE_VAULT_EXECUTOR, PERMIT2].map((checker) =>
+      const calls = SIGNATURE_CHECKERS.map((checker) =>
         buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true })
       );
       await sendOwnerCalls(calls);
