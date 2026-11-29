@@ -18,6 +18,13 @@ export const TEXTILE_REACTOR = "0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3" as A
 export const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3" as Address;
 /** Textile Operator Vault fills: approve USDT to this executor and call fill((bytes,bytes)). Source: docs.textilecredit.com/protocol/address-book.html (Celo). */
 export const TEXTILE_VAULT_EXECUTOR = "0x01b006d5c687bde182aa36F542f1f014144742e2" as Address;
+// Off-chain proof-of-control reads call isValidSignature via eth_call with no
+// `from`, so msg.sender is address(0). Approving the zero address as a checker
+// lets any read-only verifier validate the session's signatures; it cannot move
+// funds. Textile's verifier reads this way.
+export const OPEN_SIGNATURE_CHECKER = "0x0000000000000000000000000000000000000000" as Address;
+/** Every ERC-1271 checker the session approves: settlement contracts plus the open reader. */
+export const SIGNATURE_CHECKERS = [TEXTILE_REACTOR, TEXTILE_VAULT_EXECUTOR, PERMIT2, OPEN_SIGNATURE_CHECKER] as const;
 export const ERC8004_IDENTITY_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" as Address;
 /** Pocket's agent on the ERC-8004 identity registry (registered 2026-11-25). */
 export const POCKET_AGENT_ID = 10132n;
