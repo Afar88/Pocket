@@ -31,6 +31,12 @@ People abroad want to send money home on a schedule without handing custody to a
 3. Create a pocket: recipient, USDT amount, payout currency, schedule.
 4. The agent pays on schedule; receipts verify themselves onchain. Repair or revoke the key anytime from the same page.
 
+## Screenshots
+
+| Home (signed out) | Verified receipt (real mainnet payment) |
+| --- | --- |
+| ![Pocket home](docs/screenshots/home.png) | ![Receipt: 1,441 cNGN paid](docs/screenshots/receipt-paid.png) |
+
 ## What v2 does
 
 - **Receiver chooses the currency.** The sender selects the receiver's payout token when creating or editing a pocket. USDT payouts transfer directly; other supported fiat corridors are quoted by Textile.
