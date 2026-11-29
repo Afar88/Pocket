@@ -237,4 +237,17 @@ describe("Pocket v2 agent runner", () => {
     expect(decodeFunctionData({ abi: POCKET_REGISTRY_ABI, data: execute.mock.calls[0]![1][0]!.data }).functionName).toBe("skipPocket");
   });
 
+  it("skips the RFQ entirely when the FX preflight check fails", async () => {
+    const getQuote = vi.fn(async () => quote());
+    const execute = vi.fn(async () => ({ status: "CONFIRMED" as const, transactionHash: hash }));
+    const preflightFx = vi.fn(async () => { throw new Error("Textile reactor is not an approved signature checker; re-grant the session."); });
+    await runDuePockets(deps({
+      listPockets: async () => [pocket({ payoutToken: wBRL.address })],
+      getQuote, preflightFx, execute
+    }), "celo_pocket");
+    expect(preflightFx).toHaveBeenCalledTimes(1);
+    expect(getQuote).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
 });

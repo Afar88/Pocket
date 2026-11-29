@@ -1,5 +1,6 @@
 import {
   createPublicClient,
+  formatUnits,
   http,
   parseUnits,
   type Address,
@@ -7,7 +8,7 @@ import {
 } from "viem";
 import { celo } from "viem/chains";
 import { verifyTx } from "@celo/attribution-tags";
-import { parseAttribution } from "@altananetwork/sdk";
+import { approvedSignatureCheckers, keyHashForSessionOrKey, parseAttribution } from "@altananetwork/sdk";
 import {
   CELOSCAN_TX,
   CELO_USDT,
@@ -15,7 +16,8 @@ import {
   ERC20_ABI,
   MAX_USDT_DAILY_CAP,
   POCKET_AGENT_ID,
-  POCKET_REGISTRY_ABI
+  POCKET_REGISTRY_ABI,
+  TEXTILE_REACTOR
 } from "@pocket/core";
 import { readAgentConfig, assertAttributionTag } from "./config.js";
 import { createAltana, createPocketSession, executeSessionCalls } from "./altana.js";
@@ -125,6 +127,29 @@ async function main() {
           error: error instanceof Error ? error.message : String(error)
         });
         return false;
+      }
+    },
+    // Readable failures before Textile is ever called: amount under its $1
+    // minimum, unfunded taker wallet, or a session whose grant never recorded
+    // the reactor as an approved ERC-1271 checker.
+    preflightFx: async (pocket: PocketRecord) => {
+      const minUsdt = parseUnits("1", Number(tokenDecimals));
+      if (pocket.amountUsdt < minUsdt) {
+        throw new Error("Pocket amount " + formatUnits(pocket.amountUsdt, Number(tokenDecimals)) + " USDT is below Textile's $1 minimum quote; raise it in the app.");
+      }
+      const balance = await publicClient.readContract({
+        address: CELO_USDT,
+        abi: ERC20_ABI,
+        functionName: "balanceOf",
+        args: [pocket.agent]
+      });
+      if (balance < pocket.amountUsdt) {
+        throw new Error("Taker wallet holds " + formatUnits(balance, Number(tokenDecimals)) + " USDT, less than the " + formatUnits(pocket.amountUsdt, Number(tokenDecimals)) + " USDT payment plus relay fees; fund it before retry.");
+      }
+      const session = await getSession(pocket);
+      const checkers = await approvedSignatureCheckers(publicClient as never, pocket.agent, keyHashForSessionOrKey(session));
+      if (!checkers.some((c) => c.toLowerCase() === TEXTILE_REACTOR.toLowerCase())) {
+        throw new Error("Textile reactor is not an approved signature checker for this session key; the owner must revoke and re-grant the session in the web app.");
       }
     },
     getQuote: (pocket: PocketRecord) => textile.requestFirmQuote(pocket),
