@@ -8,7 +8,7 @@ import {
   buildSetCheckerApprovalCall,
   keyHashForSessionOrKey,
   CELO,
-  signerFromPrivateKey, signerFromPasskey } from "@altananetwork/sdk";
+  signerFromPrivateKey, signerFromPasskey, NATIVE_TOKEN } from "@altananetwork/sdk";
 import {
   createPublicClient,
   decodeEventLog,
@@ -711,14 +711,54 @@ export default function PocketApp() {
     return { client: restored.client, activeWallet: restored.wallet, registry: registryAddress as Address };
   }
 
+  // Owner actions ask Altana for a fee quote first, so a refusal names its
+  // reason (fee short, extra CELO needed) instead of a bare "FAILED (300)".
+  // USDT pays by default; when the USDT quote is refused or short, the action
+  // pays its fee in CELO instead. A bundle the relay refused never reached a
+  // block, so retrying it once in CELO cannot double-send.
   async function sendOwnerCalls(calls: readonly { to: Address; data: Hex; value: bigint }[]) {
     const { client, activeWallet } = await ensureWriteWallet();
-    const result = await client.execute({
-      wallet: activeWallet,
-      signer: activeWallet.signer,
-      calls: [...calls],
-      feeToken: CELO_USDT
-    });
+    const base = { wallet: activeWallet, signer: activeWallet.signer, calls: [...calls] };
+    const describe = (q: { fee: bigint; feeToken: Address; value: bigint; feeTokenDeficit: bigint }) => {
+      const native = q.feeToken.toLowerCase() === NATIVE_TOKEN.toLowerCase();
+      const fee = native ? formatUnits(q.fee, 18) + " CELO" : formatUnits(q.fee, usdtDecimals) + " USDT";
+      const short = q.feeTokenDeficit > 0n ? ", short " + (native ? formatUnits(q.feeTokenDeficit, 18) + " CELO" : formatUnits(q.feeTokenDeficit, usdtDecimals) + " USDT") : "";
+      const extra = q.value > 0n ? ", plus " + formatUnits(q.value, 18) + " CELO sent with it" : "";
+      return "fee " + fee + extra + short;
+    };
+    const tryQuote = async (feeToken: Address) => {
+      try { return { quote: await client.quoteExecute({ ...base, feeToken }) }; }
+      catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
+    };
+    const usdt = await tryQuote(CELO_USDT);
+    let feeToken: Address = CELO_USDT;
+    if (!usdt.quote || usdt.quote.feeTokenDeficit > 0n) {
+      const celoQuote = await tryQuote(NATIVE_TOKEN as Address);
+      if (celoQuote.quote && celoQuote.quote.feeTokenDeficit === 0n) {
+        feeToken = NATIVE_TOKEN as Address;
+      } else {
+        const why = [
+          "USDT: " + (usdt.quote ? describe(usdt.quote) : usdt.error),
+          "CELO: " + (celoQuote.quote ? describe(celoQuote.quote) : celoQuote.error)
+        ].join(" | ");
+        throw new Error("Altana won't send this yet. " + why);
+      }
+    }
+    const send = (token: Address) => client.execute({ ...base, feeToken: token });
+    let result;
+    try {
+      result = await send(feeToken);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      // Refused before broadcast: safe to retry once with the fee in CELO.
+      if (feeToken !== NATIVE_TOKEN && /never reached a block|status code 300/i.test(message)) {
+        const quoted = usdt.quote ? " (USDT quote was " + describe(usdt.quote) + ")" : "";
+        try { result = await send(NATIVE_TOKEN as Address); }
+        catch (retry) { throw new Error("Altana refused this in USDT" + quoted + " and in CELO: " + (retry instanceof Error ? retry.message : String(retry))); }
+      } else {
+        throw error;
+      }
+    }
     if (result.status !== "CONFIRMED" || !result.transactionHash) {
       throw new Error("Altana wallet action did not confirm: " + result.status);
     }

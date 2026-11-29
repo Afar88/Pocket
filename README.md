@@ -121,6 +121,8 @@ A due payment is not sent when a guard fails:
 
 The agent records at most one skip event for a due period. A skip does not advance the schedule; later runs can retry that same due payment. Pocket payment permission ends one hour before the Altana key's own expiry. During that final hour the still-valid Altana key can publish the agent-only `session_expired` skip, but cannot mark a payment. After the Altana key itself expires, the owner must grant a new session. A one-off closes only after a payment. Payment transfer and markPaid are in one Altana batch so a failed on-chain rule reverts the transfer too.
 
+**Owner actions show their fee first.** Creating, editing, pausing or deleting a pocket, and "Give agent access", first ask Altana for a fee quote. The fee is paid in USDT by default. If the USDT quote is refused or the wallet is short, the action pays in CELO instead, and a bundle the relay refused (status 300, never broadcast) is retried once in CELO. When neither works, the app says why (the fee, the shortfall, or any extra CELO the action needs) instead of a bare relay error. Granting a brand-new agent key also needs Altana's CELO-only keystore fee (about 8.8 CELO, with 10% sent upfront and refunded). "Give agent access" reuses your existing key and doesn't pay it.
+
 ## Project layout
 
 - `contracts/` — PocketRegistry and Foundry tests
