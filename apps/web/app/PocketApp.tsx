@@ -1461,11 +1461,15 @@ export default function PocketApp() {
       const stored = JSON.parse(sessionMeta.serializedSession) as Record<string, unknown>;
       stored.takerProof = await signTextileProof(activeWallet);
       const serializedSession = JSON.stringify(stored);
+      // Read the owner's pockets from the chain rather than the screen state —
+      // pockets may not have loaded yet, and an empty list would skip the
+      // approveAgent write that stores the proof onchain.
+      const ownPockets = (await listOwnPockets()).filter((p) => !p.deleted && !p.closed);
       const calls = [
         ...SIGNATURE_CHECKERS.map((checker) =>
           buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true })
         ),
-        ...activePockets.map((p) => ({
+        ...ownPockets.map((p) => ({
           to: registry,
           data: encodeFunctionData({
             abi: POCKET_REGISTRY_ABI,
