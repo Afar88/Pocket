@@ -117,6 +117,8 @@ A due payment is not sent when a guard fails:
 | `no_quote` | Textile has no firm quote for the requested corridor or amount |
 | `session_expired` | The pocket's approved Altana session has expired |
 
+**Not enough USDT.** Before any payout, the agent reads the paying wallet's USDT balance. If it is below the pocket amount plus a 0.02 USDT relay-fee buffer, the agent skips that pocket with a plain log line (`insufficient_usdt`: what the wallet holds and what it needs) instead of the relay's "Quote has asset deficits" error. This skip is not written on chain, because the write would need a USDT fee the wallet can't pay. The pocket stays due and retries on the next run. The web app shows the same warning on the pocket card, so you can top up before the agent runs.
+
 The agent records at most one skip event for a due period. A skip does not advance the schedule; later runs can retry that same due payment. Pocket payment permission ends one hour before the Altana key's own expiry. During that final hour the still-valid Altana key can publish the agent-only `session_expired` skip, but cannot mark a payment. After the Altana key itself expires, the owner must grant a new session. A one-off closes only after a payment. Payment transfer and markPaid are in one Altana batch so a failed on-chain rule reverts the transfer too.
 
 ## Project layout
