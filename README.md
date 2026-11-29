@@ -2,6 +2,13 @@
 
 Pocket lets a sender pay a receiver in the receiver's local stablecoin using USDT held in the sender's Altana wallet. A pocket can pay once, weekly, or monthly. Each payment is an atomic Altana session batch and its outcome is visible on Celo.
 
+## Live demo
+
+- **App:** https://pocket-web.onrender.com — create a passkey wallet, fund it with USDT, grant an agent key, and create a pocket.
+- **Verified payment receipt:** https://pocket-web.onrender.com/r/4/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8 — a real Celo mainnet payment (1 USDT → cNGN) re-verified onchain by the page itself.
+- **PocketRegistry (Celo mainnet):** `0xb46f314b52511224bc1efd48636e1428b1585766`
+- **ERC-8004 agent ID:** `10132`
+
 ## What v2 does
 
 - **Receiver chooses the currency.** The sender selects the receiver's payout token when creating or editing a pocket. USDT payouts transfer directly; other supported fiat corridors are quoted by Textile.
