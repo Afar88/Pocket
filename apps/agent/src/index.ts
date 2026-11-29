@@ -17,7 +17,8 @@ import {
   MAX_USDT_DAILY_CAP,
   POCKET_AGENT_ID,
   POCKET_REGISTRY_ABI,
-  TEXTILE_REACTOR
+  TEXTILE_REACTOR,
+  PERMIT2
 } from "@pocket/core";
 import { readAgentConfig, assertAttributionTag } from "./config.js";
 import { createAltana, createPocketSession, executeSessionCalls } from "./altana.js";
@@ -148,8 +149,9 @@ async function main() {
       }
       const session = await getSession(pocket);
       const checkers = await approvedSignatureCheckers(publicClient as never, pocket.agent, keyHashForSessionOrKey(session));
-      if (!checkers.some((c) => c.toLowerCase() === TEXTILE_REACTOR.toLowerCase())) {
-        throw new Error("Textile reactor is not an approved signature checker for this session key; the owner must revoke and re-grant the session in the web app.");
+      const needed = [TEXTILE_REACTOR, PERMIT2].filter((c) => !checkers.some((ok) => ok.toLowerCase() === c.toLowerCase()));
+      if (needed.length) {
+        throw new Error("Missing approved signature checker(s) " + needed.join(", ") + " for this session key; the owner must revoke and re-grant the session in the web app.");
       }
     },
     getQuote: (pocket: PocketRecord) => textile.requestFirmQuote(pocket),
