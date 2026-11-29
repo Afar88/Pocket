@@ -1,13 +1,35 @@
-# Pocket v2
+# Pocket
 
-Pocket lets a sender pay a receiver in the receiver's local stablecoin using USDT held in the sender's Altana wallet. A pocket can pay once, weekly, or monthly. Each payment is an atomic Altana session batch and its outcome is visible on Celo.
+## For the judges
 
-## Live demo
+**What it is:** Pocket is self-custodial recurring payments for AI agents. An owner grants a scoped agent key with a passkey, sets a pocket ("pay mama 5 USDT in cNGN every week"), and a hosted agent pays it on schedule — from the owner's own Altana wallet, through Textile FX, with every payment logged onchain. No server holds keys; the owner can revoke anytime.
 
-- **App:** https://pocket-web.onrender.com — create a passkey wallet, fund it with USDT, grant an agent key, and create a pocket.
-- **Verified payment receipt:** https://pocket-web.onrender.com/r/4/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8 — a real Celo mainnet payment (1 USDT → cNGN) re-verified onchain by the page itself.
-- **PocketRegistry (Celo mainnet):** `0xb46f314b52511224bc1efd48636e1428b1585766`
-- **ERC-8004 agent ID:** `10132`
+**Track:** Agents Open for Business — Stablecoin Corridors (Textile FX) + Altana agentic wallets.
+
+**Proof — pocket #4, a real mainnet payment (1 USDT → 1,441 cNGN):**
+
+| Step | Chain | Link |
+| --- | --- | --- |
+| Payment (transfer + PocketPaid, one batch) | Celo mainnet | [View transaction](https://celoscan.io/tx/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) |
+| Self-verifying receipt page | Celo mainnet | [Open receipt](https://pocket-web.onrender.com/r/4/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) |
+
+**Contracts and identity:**
+- [PocketRegistry (Celo mainnet)](https://celoscan.io/address/0xb46f314b52511224bc1efd48636e1428b1585766) — `0xb46f314b52511224bc1efd48636e1428b1585766`
+- **ERC-8004 agent ID:** `10132` · agent wallet `0x700E4d3Dd9379fA164AD3E0DeD8fe0731b02f2aE`
+- Every payment tx carries the attribution tag `celo_35b1e46e453d` alongside `altana` and `pocket_agent_10132`.
+
+**Try it in 2 minutes:** Open [Pocket](https://pocket-web.onrender.com) on your phone, create a passkey wallet, fund it with USDT, tap Grant agent key, create a pocket ≥ $1, and watch the next agent run pay it.
+
+## Why I built it
+
+People abroad want to send money home on a schedule without handing custody to anyone. A session key with onchain caps, an allowlist, and an expiry does exactly that — the agent can only ever do what the owner granted, and the owner can pull the plug from their phone.
+
+## How to use it
+
+1. Open https://pocket-web.onrender.com and create a passkey wallet on Celo.
+2. Fund it with USDT and tap **Grant agent key** (chooses caps, allowlist, expiry — one-time ~8.5 CELO key registration).
+3. Create a pocket: recipient, USDT amount, payout currency, schedule.
+4. The agent pays on schedule; receipts verify themselves onchain. Repair or revoke the key anytime from the same page.
 
 ## What v2 does
 
@@ -16,6 +38,25 @@ Pocket lets a sender pay a receiver in the receiver's local stablecoin using USD
 - **On-chain rules.** PocketRegistry stores the payout token, USDT amount, payout daily cap, optional minimum output rate, public note, and schedule. The registry holds no funds. Only the owner can edit rules; only the approved Altana wallet can mark or skip a due payment.
 - **Rate guard.** A floor of zero disables the guard. Otherwise the registry independently checks the quoted output rate before it accepts a payment mark. A floor can be changed with `setMinRate` without changing other pocket settings.
 - **Public evidence.** PocketPaid stores the last payment details and emits the output token, USDT spent, output amount, tx reference, timestamp, and next due time. PocketSkipped publishes a reason code. The app reads both event streams and each receiver receipt re-checks the Celo transaction when opened.
+
+## How it works
+
+```
+Owner ── grant session key (passkey) ──▶ Altana wallet (caps, allowlist, expiry onchain)
+Owner ── createPocket(recipient, amount, token, schedule) ──▶ PocketRegistry (Celo)
+                                        │
+Agent (cron ~15 min) ── due? ──▶ Textile RFQ quote (owner-signed takerProof)
+                                        │  rate/cap guards pass
+                                        ▼
+              Altana session batch: USDT approve → Textile swap → transfer → markPaid
+                                        │
+                                        ▼
+        PocketPaid event + receipt page re-verifies the tx · attribution tag on every tx
+```
+
+- **PocketRegistry** stores rules only — it holds no funds. Owner edits; the approved Altana wallet marks or skips.
+- **The agent** reads due pockets, requests firm Textile quotes with the owner's signed TakerControl proof (~12h validity; a partner API key can replace it entirely), and executes one atomic Altana session batch per payment.
+- **The web app** is fully self-service: passkey onboarding, grant/revoke/repair of the session key, pocket management, and verified receipts — everything works from a phone.
 
 ## Tags and the Altana relay
 
