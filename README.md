@@ -123,6 +123,8 @@ The agent records at most one skip event for a due period. A skip does not advan
 
 **Owner actions show their fee first.** Creating, editing, pausing or deleting a pocket, and "Give agent access", first ask Altana for a fee quote. The fee is paid in USDT by default. If the USDT quote is refused or the wallet is short, the action pays in CELO instead, and a bundle the relay refused (status 300, never broadcast) is retried once in CELO. When neither works, the app says why (the fee, the shortfall, or any extra CELO the action needs) instead of a bare relay error. Granting a brand-new agent key also needs Altana's CELO-only keystore fee (about 8.8 CELO, with 10% sent upfront and refunded). "Give agent access" reuses your existing key and doesn't pay it.
 
+**Send.** On Home, *Send* moves USDT or CELO straight out of your wallet, signed with your passkey. It uses no agent key or keystore, so it costs only a small relay fee. USDT sends pay their fee in USDT and CELO sends pay in CELO. *Max* asks Altana for its worst-case fee and fills in the balance minus that fee. To empty a wallet, send USDT first, then CELO.
+
 ## Project layout
 
 - `contracts/` — PocketRegistry and Foundry tests
