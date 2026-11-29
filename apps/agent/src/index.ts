@@ -156,6 +156,12 @@ async function main() {
         throw new Error("Missing approved signature checker(s) " + needed.join(", ") + " for this session key; the owner must revoke and re-grant the session in the web app.");
       }
     },
+    usdtBalance: (wallet: Address) => publicClient.readContract({
+      address: CELO_USDT,
+      abi: ERC20_ABI,
+      functionName: "balanceOf",
+      args: [wallet]
+    }),
     getQuote: (pocket: PocketRecord) => textile.requestFirmQuote(pocket),
     allowance: (wallet: Address, spender: Address) => publicClient.readContract({
       address: CELO_USDT,

@@ -250,4 +250,22 @@ describe("Pocket v2 agent runner", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+
+  it("skips with a plain not-enough-USDT message when the wallet can't cover payout plus fee buffer", async () => {
+    const current = Math.floor(Date.now() / 1000);
+    const state = pocket({ payoutToken: CELO_USDT, amountUsdt: 490_000n, nextDue: BigInt(current - 60), payoutDailyCap: 2_000_000n });
+    const execute = vi.fn(async () => ({ status: "CONFIRMED" as const, transactionHash: hash }));
+    const d = deps({ listPockets: async () => [state], execute, usdtBalance: async () => 436_963n });
+    await runDuePockets(d, "celo_pocket");
+    expect(execute).not.toHaveBeenCalled();
+    expect(d.logger.error).toHaveBeenCalledWith(expect.stringContaining("not enough USDT"), expect.objectContaining({ reason: "insufficient_usdt" }));
+  });
+
+  it("pays when the wallet covers payout plus fee buffer", async () => {
+    const current = Math.floor(Date.now() / 1000);
+    const state = pocket({ payoutToken: CELO_USDT, amountUsdt: 490_000n, nextDue: BigInt(current - 60), payoutDailyCap: 2_000_000n });
+    const execute = vi.fn(async () => ({ status: "CONFIRMED" as const, transactionHash: hash }));
+    await runDuePockets(deps({ listPockets: async () => [state], execute, usdtBalance: async () => 536_963n }), "celo_pocket");
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
 });

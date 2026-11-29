@@ -428,6 +428,8 @@ const PERIODS = [
 // then Celo has no record of the passkey, so "Sign in" cannot find it. Keep
 // the passkey's public details (wallet address, credential id, public key,
 // rpId; no secrets) in this browser until the wallet is active.
+// Headroom above a payout for the Altana relay fee, charged in USDT (0.02 USDT, 6 decimals). Matches the agent.
+const RELAY_FEE_BUFFER_USDT = 20_000n;
 const ALTANA_KEYSTORE_CONTROLLER = "0x47bA5fc2A5b0CcB24BA3fAC9D4B59400eE9fd1D6" as Address;
 const CELO_USD_FEED = "0x0568fD19986748cEfF3301e55c0eb1E729E0Ab7e" as Address;
 const ALTANA_FEE_ABI = [{ type: "function", name: "getRegistrationFeeInWei", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] }] as const;
@@ -494,6 +496,8 @@ export default function PocketApp() {
   }
   const [walletPending, setWalletPending] = useState(false);
   const [usdtBalance, setUsdtBalance] = useState("—");
+  // Raw USDT balance, for the "not enough USDT" notice on each pocket.
+  const [usdtBalanceRaw, setUsdtBalanceRaw] = useState<bigint | null>(null);
   const [celoBalance, setCeloBalance] = useState("—");
   const [usdtDecimals, setUsdtDecimals] = useState(6);
   const [spendMeter, setSpendMeter] = useState<{ used: bigint; cap: bigint } | null>(null);
@@ -785,6 +789,7 @@ export default function PocketApp() {
       setCeloBalance(Number(formatUnits(nativeBalance, 18)).toLocaleString("en-US", { maximumFractionDigits: 4 }));
       setUsdtDecimals(Number(tokenDecimals));
       setUsdtBalance(formatUnits(balance, Number(tokenDecimals)));
+      setUsdtBalanceRaw(balance);
 
       const own: PocketView[] = [];
       for (let id = 1n; id <= count; id += 1n) {
@@ -929,7 +934,7 @@ export default function PocketApp() {
       setPayments(cached?.payments ?? []);
       setWalletMoves(cached?.walletMoves ?? null);
       setPockets([]);
-      setUsdtBalance("—");
+      setUsdtBalance("—"); setUsdtBalanceRaw(null);
       setCeloBalance("—");
       if (!quiet) finishProgress();
       setMessage(pending ? "Wallet created. Finish setup on this device." : "Wallet ready");
@@ -1616,6 +1621,7 @@ export default function PocketApp() {
               {sessionMeta && p.sessionKeyId.toLowerCase() !== sessionMeta.keyId.toLowerCase() && (keyCovers(p.payoutToken, p.payoutDailyCap)
                 ? <div className="notice">Agent can't pay this pocket yet. <button className="secondary" disabled={busy || !readyForWrites} onClick={()=>void giveAgentAccess(p)}>Give agent access</button></div>
                 : <div className="notice">Agent key doesn't cover this pocket. Grant a new key.</div>)}
+              {usdtBalanceRaw !== null && usdtBalanceRaw < p.amountUsdt + RELAY_FEE_BUFFER_USDT && <div className="notice">Not enough USDT for the next payout. Your wallet has {formatUnits(usdtBalanceRaw, usdtDecimals)} USDT; this pocket needs about {formatUnits(p.amountUsdt + RELAY_FEE_BUFFER_USDT, usdtDecimals)} (payout + small relay fee). The agent will skip it until you top up.</div>}
               {p.minOutPerUsdt>0n && p.lastSkippedDue===p.nextDue && p.lastSkippedReason===1 && <div className="notice">Held: rate below your floor. <button className="secondary" disabled={busy || !readyForWrites} onClick={()=>void lowerFloor(p)}>Lower floor</button></div>}
               {editingId === p.id.toString() ? (
                 <div>

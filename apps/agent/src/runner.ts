@@ -11,6 +11,19 @@ export const SKIP_REASON = {
   session_expired: 4
 } as const;
 
+/**
+ * Headroom kept above a payout for the Altana relay fee, which is charged in
+ * USDT from the same wallet (a USDT payout has cost about 0.009 USDT).
+ * 0.02 USDT, in 6-decimal units.
+ */
+export const RELAY_FEE_BUFFER_USDT = 20_000n;
+
+function usdtText(value: bigint): string {
+  const whole = value / 1_000_000n;
+  const frac = (value % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
+  return whole.toString() + (frac ? "." + frac : "");
+}
+
 export type RunnerDeps = {
   now: () => number;
   registryAddress: Address;
@@ -21,6 +34,10 @@ export type RunnerDeps = {
   // Cheap onchain checks before an FX quote is requested, so a pocket that can
   // never settle fails with a readable reason instead of a Textile API error.
   preflightFx?: (pocket: PocketRecord) => Promise<void>;
+  // The paying wallet's USDT balance. When it can't cover the payout plus the
+  // relay fee buffer, the pocket is skipped with a plain "not enough USDT"
+  // message instead of the relay's "Quote has asset deficits" error.
+  usdtBalance?: (wallet: Address) => Promise<bigint>;
   allowance: (wallet: Address, spender: Address) => Promise<bigint>;
   execute: (pocket: PocketRecord, calls: readonly { to: Address; data: Hex; value: bigint }[]) => Promise<ExecuteResult>;
   verifyAttribution: (hash: Hex) => Promise<boolean | null>;
@@ -118,6 +135,17 @@ export async function runDuePockets(deps: RunnerDeps, attributionTag: string): P
       if (!(await deps.isSessionValid(pocket))) {
         deps.logger.error("Pocket " + pocket.id.toString() + " session is revoked or invalid; no payment attempted.");
         continue;
+      }
+
+      if (deps.usdtBalance) {
+        const balance = await deps.usdtBalance(pocket.agent);
+        const needed = pocket.amountUsdt + RELAY_FEE_BUFFER_USDT;
+        if (balance < needed) {
+          // Logged only: a skipPocket write would itself need a USDT relay fee
+          // this wallet can't pay. The pocket stays due and retries next run.
+          deps.logger.error("Pocket " + pocket.id.toString() + " skipped: not enough USDT. Wallet " + pocket.agent + " holds " + usdtText(balance) + " USDT but needs about " + usdtText(needed) + " (payout " + usdtText(pocket.amountUsdt) + " + " + usdtText(RELAY_FEE_BUFFER_USDT) + " fee buffer). Top it up and it retries on the next run.", { pocketId: pocket.id.toString(), reason: "insufficient_usdt" });
+          continue;
+        }
       }
 
       let payoutAmount = pocket.amountUsdt;
