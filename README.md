@@ -31,8 +31,8 @@ People abroad want to send money home on a schedule without handing custody to a
 1. Open https://pocket-web.onrender.com and create a passkey wallet on Celo.
 2. Fund it with USDT and tap **Grant agent key** (chooses caps, allowlist, expiry — one-time ~8.5 CELO key registration).
 3. Create a pocket: recipient, USDT amount, payout currency, schedule.
-4. The agent pays on schedule; receipts verify themselves onchain. Repair or revoke the key anytime from the same page.
-5. **No 12-hour refresh.** Pocket's agent gets Textile quotes with a Textile partner API key (the `TEXTILE_API_KEY` repository secret), so there is no owner signature to renew and no Repair button. Without that secret, the agent falls back to the owner-signed TakerControl proof, which Textile accepts for about 12 hours.
+4. The agent pays on schedule; receipts verify themselves onchain. Revoke the key anytime from the same page.
+5. **Nothing to refresh.** Textile quotes use Pocket's partner API key (`TEXTILE_API_KEY` repository secret), so there's no signature to renew.
 
 ### How much to fund (learned from real wallets)
 
@@ -76,7 +76,7 @@ Rules of thumb:
 Owner ── grant session key (passkey) ──▶ Altana wallet (caps, allowlist, expiry onchain)
 Owner ── createPocket(recipient, amount, token, schedule) ──▶ PocketRegistry (Celo)
                                         │
-Agent (cron ~15 min) ── due? ──▶ Textile RFQ quote (owner-signed takerProof)
+Agent (cron ~15 min) ── due? ──▶ Textile RFQ quote (Pocket partner API key)
                                         │  rate/cap guards pass
                                         ▼
               Altana session batch: USDT approve → Textile swap → transfer → markPaid
@@ -87,7 +87,7 @@ Agent (cron ~15 min) ── due? ──▶ Textile RFQ quote (owner-signed taker
 
 - **PocketRegistry** stores rules only — it holds no funds. Owner edits; the approved Altana wallet marks or skips.
 - **The agent** reads due pockets, requests firm Textile quotes with Pocket's Textile partner API key (no owner signature to renew; without the key it falls back to the owner-signed TakerControl proof, valid about 12h), and executes one atomic Altana session batch per payment.
-- **The web app** is fully self-service: passkey onboarding, grant/revoke/repair of the session key, pocket management, and verified receipts — everything works from a phone.
+- **The web app** is fully self-service: passkey onboarding, grant/revoke of the session key, pocket management, and verified receipts — everything works from a phone.
 
 ## Tags and the Altana relay
 

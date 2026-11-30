@@ -49,7 +49,7 @@ export class TextileClient {
         const stored = session.takerProof;
         if (stored) {
           if (Date.now() - stored.issuedAt > TEXTILE_PROOF_MAX_AGE_MS) {
-            throw new Error("The stored Textile proof is over 11 hours old; the owner must tap 'Repair signature checks' in the app to refresh it.");
+            throw new Error("No Textile partner key is set and the stored owner proof is over 11 hours old. Add the TEXTILE_API_KEY repository secret (Pocket's normal setup).");
           }
           takerProof = stored;
         } else {
