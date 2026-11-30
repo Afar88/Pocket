@@ -1711,7 +1711,7 @@ export default function PocketApp() {
           <div className="balance-tile"><span className="small">USDt <Info text="Funds stay in your wallet until a pocket is due." /></span><strong className="balance">{usdtBalance === "—" ? "—" : usdtBalance}</strong></div>
           <div className="balance-tile"><span className="small">CELO for fees <Info text={setupFee ? "New wallets pay about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") once for Altana setup: one fee for the first pocket, one for the agent key. Each new agent key costs about half that again." : "CELO pays Altana's setup fees and network fees."} /></span><strong className="balance small-balance">{celoBalance === "—" ? "—" : celoBalance}</strong></div>
         </div>
-        {wallet && <p className="meta wallet-line"><code>{shortAddress(wallet.address)}</code></p>}
+        {wallet && <p className="meta wallet-line"><code>{shortAddress(wallet.address)}</code> <button type="button" className="secondary copy-chip" onClick={() => void copyAddress(wallet.address)}>{copied ? "Copied" : "Copy"}</button></p>}
         {wallet && !wallet.signer && <p className="small">Read-only after a page refresh. Tap Unlock with passkey to make changes. You can still view everything.</p>}
           {wallet && walletPending && <div className="notice">Not active yet. Add a little USDt{setupFee ? ", plus about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") for Altana's one-time setup" : ", plus CELO for Altana's one-time setup"}. Then create a pocket here. Until then, only this browser can open this wallet.</div>}
         <div className="action-row">
