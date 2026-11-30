@@ -50,7 +50,7 @@ Rules of thumb:
 - Keep at least **0.5 USDT** above your pocket amounts so access grants and edits never stall.
 - The agent key's **daily USDT cap** limits the total paid per day (relay fees count too). Two payouts that add up past the cap on one day: the second waits for the next day.
 - If USDT runs short, owner actions fall back to paying the fee in CELO.
-- Never send funds to a wallet that still says "Not active yet" (see the passkey recovery note below and [altana-sdk#174](https://github.com/altananetwork/altana-sdk/issues/174)).
+- Never send funds to a wallet that still says "Not active yet" (a passkey wallet can't be recovered before its first transaction; see [altana-sdk#174](https://github.com/altananetwork/altana-sdk/issues/174)).
 
 ## Screenshots
 
