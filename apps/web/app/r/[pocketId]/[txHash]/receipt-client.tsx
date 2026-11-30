@@ -20,8 +20,7 @@ import {
   CELOSCAN_TX,
   ERC8004_IDENTITY_REGISTRY,
   ERC8004_OWNER_OF_ABI,
-  POCKET_AGENT_ADDRESS,
-  POCKET_AGENT_ID,
+  pocketAgentAt,
   POCKET_CURRENCIES,
   POCKET_PAID_EVENT,
   POCKET_REGISTRY_ABI
@@ -45,6 +44,8 @@ type ReceiptState = {
   txHash: Hex;
   agentOwner: Address | null;
   tagFound: boolean | null;
+  agentId: bigint;
+  agentAddress: Address;
 } | null;
 
 export default function PocketReceipt({ pocketId, txHash }: { pocketId: string; txHash: string }) {
@@ -115,13 +116,14 @@ export default function PocketReceipt({ pocketId, txHash }: { pocketId: string; 
 
         // Link the payment to Pocket's ERC-8004 agent: read the ID's owner live and check the tx's attribution tag.
         // Neither check blocks the receipt; a failed read shows as "not checked".
+        const agent = pocketAgentAt(txReceipt.blockNumber);
         let agentOwner: Address | null = null;
         try {
           agentOwner = await client.readContract({
             address: ERC8004_IDENTITY_REGISTRY,
             abi: ERC8004_OWNER_OF_ABI,
             functionName: "ownerOf",
-            args: [POCKET_AGENT_ID]
+            args: [agent.id]
           });
         } catch { agentOwner = null; }
         let tagFound: boolean | null = null;
@@ -151,7 +153,9 @@ export default function PocketReceipt({ pocketId, txHash }: { pocketId: string; 
           timestamp: paid.timestamp,
           txHash: hash,
           agentOwner,
-          tagFound
+          tagFound,
+          agentId: agent.id,
+          agentAddress: agent.address
         };
         if (!cancelled) setReceipt(result);
       } catch (reason) {
@@ -166,7 +170,7 @@ export default function PocketReceipt({ pocketId, txHash }: { pocketId: string; 
 
   function shareWhatsApp() {
     const text = receipt
-      ? "Pocket payment receipt: " + receipt.amount + " " + receipt.currency + " · " + receipt.note + " · paid by Pocket agent #" + POCKET_AGENT_ID.toString() + " · " + window.location.href
+      ? "Pocket payment receipt: " + receipt.amount + " " + receipt.currency + " · " + receipt.note + " · paid by Pocket agent #" + receipt.agentId.toString() + " · " + window.location.href
       : window.location.href;
     window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
   }
@@ -187,14 +191,14 @@ export default function PocketReceipt({ pocketId, txHash }: { pocketId: string; 
               <div><span>Recipient</span><code>{receipt.recipient}</code></div>
               <div><span>Public note</span><strong>{receipt.note || "—"}</strong></div>
               <div><span>Confirmed at</span><strong>{new Date(Number(receipt.timestamp) * 1000).toLocaleString()}</strong></div>
-              <div><span>Paid by</span><strong>Pocket agent · ERC-8004 #{POCKET_AGENT_ID.toString()}</strong></div>
-              <div><span>Agent ID owner</span><strong>{receipt.agentOwner === null ? "Not checked" : receipt.agentOwner.toLowerCase() === POCKET_AGENT_ADDRESS.toLowerCase() ? "Verified" : "Changed"}</strong></div>
+              <div><span>Paid by</span><strong>Pocket agent · ERC-8004 #{receipt.agentId.toString()}</strong></div>
+              <div><span>Agent ID owner</span><strong>{receipt.agentOwner === null ? "Not checked" : receipt.agentOwner.toLowerCase() === receipt.agentAddress.toLowerCase() ? "Verified" : "Changed"}</strong></div>
               <div><span>Pocket tag</span><strong>{receipt.tagFound === null ? "Not checked" : receipt.tagFound ? "On this payment" : "Not found"}</strong></div>
               <div><span>Transaction</span><code>{receipt.txHash}</code></div>
             </div>
             <div className="actions">
               <a className="receipt-link" href={CELOSCAN_TX + receipt.txHash} target="_blank" rel="noreferrer">View on Celoscan ↗</a>
-              <a className="receipt-link" href={CELOSCAN_ADDRESS + POCKET_AGENT_ADDRESS} target="_blank" rel="noreferrer">Agent #{POCKET_AGENT_ID.toString()} ↗</a>
+              <a className="receipt-link" href={CELOSCAN_ADDRESS + receipt.agentAddress} target="_blank" rel="noreferrer">Agent #{receipt.agentId.toString()} ↗</a>
               <button onClick={shareWhatsApp}>Share on WhatsApp</button>
             </div>
           </div>

@@ -18,8 +18,8 @@ Each one is a single Altana batch: the transfer (and Textile swap) plus `PocketR
 
 **Contracts and identity:**
 - [PocketRegistry (Celo mainnet)](https://celoscan.io/address/0xb46f314b52511224bc1efd48636e1428b1585766) — `0xb46f314b52511224bc1efd48636e1428b1585766`
-- **ERC-8004 agent ID:** `10132` · agent wallet `0x700E4d3Dd9379fA164AD3E0DeD8fe0731b02f2aE`
-- Every payment tx carries the attribution tag `celo_35b1e46e453d` alongside `altana` and `pocket_agent_10132`.
+- **ERC-8004 agent ID:** `10187`, registered from the Altana wallet `0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048` ([tx](https://celoscan.io/tx/0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7)). Earlier payouts carry our first ID `10132` (plain wallet `0x700E…f2aE`).
+- Every payment tx carries the attribution tag `celo_35b1e46e453d` alongside `altana` and `pocket_agent_10187` (`pocket_agent_10132` on payouts before 2026-11-30 15:47 WAT).
 
 **Try it in 2 minutes:** Open [Pocket](https://pocket-web.onrender.com) on your phone, create a passkey wallet, fund it with USDT, tap Grant agent key, create a pocket ≥ $1, and watch the next agent run pay it.
 
@@ -45,7 +45,7 @@ Each pocket has a **daily payout cap in the receiver's currency**. It must be **
 
 ### Agent identity (ERC-8004)
 
-Following the organizers' guidance, Pocket's ERC-8004 identity is registered **from the Altana smart-account wallet named on the entry**, using the SDK's `registerAgentIdentity` (a passkey wallet must approve it, so it is a button: **Agent key → Register agent identity**, one passkey tap, small relay fee). The button only appears for Pocket's operator wallet (`0x3308…d048`); regular users never see it. Users never register anything: the agent stamps `pocket_agent_<id>` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet. Payouts before 2026-11-30 carry `pocket_agent_10132`, our first registration (held by the plain wallet `0x700E…f2aE`).
+Following the organizers' guidance, Pocket's ERC-8004 identity **#10187** is registered **from the Altana smart-account wallet named on the entry** (`0x3308…d048`), using the SDK's `registerAgentIdentity` with a passkey approval ([tx](https://celoscan.io/tx/0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7), 2026-11-30 15:47 WAT). Users never register anything: the agent stamps `pocket_agent_10187` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet. Payouts before that carry `pocket_agent_10132`, our first registration (held by the plain wallet `0x700E…f2aE`); receipts show whichever ID was live at the time.
 
 ### How much to fund (learned from real wallets)
 
@@ -106,7 +106,7 @@ Agent (cron ~15 min) ── due? ──▶ Textile RFQ quote (Pocket partner API
 
 Pocket pays from the user's Altana smart wallet. Altana's relayer submits each on-chain transaction and pays the gas; the signer and authoriser is the user's own Altana wallet. The relayer is the outer transaction sender, not the account authorising the payment.
 
-Every Pocket transaction carries the ERC-8021 attribution code `celo_35b1e46e453d` together with Altana's `altana` code. Agent payments also carry `pocket_agent_10132`, identifying Pocket's ERC-8004 agent.
+Every Pocket transaction carries the ERC-8021 attribution code `celo_35b1e46e453d` together with Altana's `altana` code. Agent payments also carry `pocket_agent_10187` (`pocket_agent_10132` before 2026-11-30), identifying Pocket's ERC-8004 agent.
 
 With `@celo/attribution-tags` 0.7.0, `verifyTx` verifies the executed Altana relay intent and returns its codes plus the signing wallet as `sender`.
 
@@ -119,7 +119,7 @@ const result = await verifyTx({
 });
 
 // {
-//   codes: ["altana", "celo_35b1e46e453d", "pocket_agent_10132"],
+//   codes: ["altana", "celo_35b1e46e453d", "pocket_agent_10132"],  // this older payout; newer ones carry pocket_agent_10187
 //   schemaId: 0,
 //   sender: "0x631b80c94cfc4a750e3b0fc7672af745923ff165"
 // }
