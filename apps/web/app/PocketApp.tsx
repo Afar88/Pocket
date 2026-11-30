@@ -502,6 +502,7 @@ export default function PocketApp() {
   const [celoBalanceRaw, setCeloBalanceRaw] = useState<bigint | null>(null);
   // Send: move USDT or CELO straight out of the wallet with the owner passkey.
   const [sendOpen, setSendOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const [sendTo, setSendTo] = useState("");
   const [sendAsset, setSendAsset] = useState<"USDT" | "CELO">("USDT");
   const [sendAmount, setSendAmount] = useState("");
@@ -1362,8 +1363,17 @@ export default function PocketApp() {
         }),
         value: 0n
       };
+      // Re-approve Textile's signature checkers on this key in the same batch.
+      // Keys granted before the checker fix (or ones Altana reset) need them for
+      // non-USDT payouts; doing it here heals an existing key instead of paying
+      // for a new one. Re-approving an approved checker is harmless.
+      const needsCheckers = activePocket.payoutToken.toLowerCase() !== CELO_USDT.toLowerCase();
+      const checkerCalls = needsCheckers && sessionMeta.keyHash
+        ? SIGNATURE_CHECKERS.map((checker) =>
+            buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true }))
+        : [];
       advanceProgress(1);
-      await sendOwnerCalls([call]);
+      await sendOwnerCalls([...checkerCalls, call]);
       setMessage("Agent can now pay this pocket.");
       await refresh();
       finishProgress();
@@ -1642,17 +1652,26 @@ export default function PocketApp() {
       {progress && <section className="panel progress-panel progress-sheet" aria-live="polite"><div className="progress-heading"><h2>{progress.title}</h2><span className="progress-state">{progress.steps.every((s) => s.state === "done") ? "Done" : progress.steps.some((s) => s.state === "stopped") ? "Stopped" : "In progress"}</span>{(progress.steps.every((s) => s.state === "done") || progress.steps.some((s) => s.state === "stopped")) && <button type="button" className="sheet-close" aria-label="Close" onClick={() => setProgress(null)}>×</button>}</div><ol className="progress-list">{progress.steps.map((step, index) => <li className={"progress-step " + step.state} key={step.label}><span className="step-index">{step.state === "done" ? "✓" : String(index + 1).padStart(2, "0")}</span><span>{step.label}</span><span className="step-state">{step.state === "active" ? "Working" : step.state === "done" ? "Done" : step.state === "stopped" ? "Stopped" : ""}</span></li>)}</ol></section>}
 
       {tab === "home" && <>
-      <section className="panel sample-panel"><div className="sample-heading"><span className="sample-label">Sample</span><span className="small">Illustration only · no live payment</span></div><h2>One pocket, one payout</h2><p className="small">A calm walkthrough of what happens when a scheduled pocket is due.</p><div className="sample-flow"><div className="sample-step"><span className="sample-dot">01</span><div><strong>Pocket is due</strong><span>The schedule reaches its next payout time.</span></div></div><div className="sample-step"><span className="sample-dot">02</span><div><strong>Textile swaps USDT to cNGN</strong><span>The wallet stays in control through its limited session.</span></div></div><div className="sample-step"><span className="sample-dot">03</span><div><strong>Recipient gets cNGN</strong><span>The confirmed payout is recorded on Celo.</span></div></div></div></section>
 
-      <section className="panel hero">
-        <div>
-          <p className="small">USDt in your Altana wallet <Info text="Funds stay in your wallet until a pocket is due." /></p>
-          <div className="balance">{usdtBalance === "—" ? "—" : usdtBalance + " USDt"}</div>
-          {wallet && <p className="meta">CELO for fees: {celoBalance === "—" ? "—" : celoBalance + " CELO"} <Info text={setupFee ? "New wallets pay about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") once for Altana setup: one fee for the first pocket, one for the agent key. Each new agent key costs about half that again." : "CELO pays Altana's setup fees and network fees."} /></p>}
-          {wallet && <p className="meta">Wallet: <code>{wallet.address}</code> <button type="button" className="secondary" onClick={() => void copyAddress(wallet.address)}>{copied ? "Copied" : "Copy"}</button></p>}
-          {wallet && !walletPending && <div className="send-box">
-            <button type="button" className="secondary" onClick={() => setSendOpen(!sendOpen)}>{sendOpen ? "Close send" : "Send"}</button>
-            {sendOpen && <div className="send-form">
+      <section className="panel wallet-card">
+        <div className="balance-grid">
+          <div className="balance-tile"><span className="small">USDt <Info text="Funds stay in your wallet until a pocket is due." /></span><strong className="balance">{usdtBalance === "—" ? "—" : usdtBalance}</strong></div>
+          <div className="balance-tile"><span className="small">CELO for fees <Info text={setupFee ? "New wallets pay about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") once for Altana setup: one fee for the first pocket, one for the agent key. Each new agent key costs about half that again." : "CELO pays Altana's setup fees and network fees."} /></span><strong className="balance small-balance">{celoBalance === "—" ? "—" : celoBalance}</strong></div>
+        </div>
+        {wallet && <p className="meta wallet-line"><code>{shortAddress(wallet.address)}</code></p>}
+          {wallet && walletPending && <div className="notice">Not active yet. Add a little USDt{setupFee ? ", plus about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") for Altana's one-time setup" : ", plus CELO for Altana's one-time setup"}. Then create a pocket here. Until then, only this browser can open this wallet.</div>}
+        <div className="action-row">
+          {!wallet && <button disabled={busy || !config?.attributionTag} onClick={() => void createWallet(false)}>Create passkey wallet</button>}
+          {!wallet && <button className="secondary" disabled={busy || !config?.attributionTag} onClick={() => void createWallet(true)}>Sign in</button>}
+          {wallet && !walletPending && <button type="button" onClick={() => { setSendOpen(true); setReceiveOpen(false); }}>Send</button>}
+          {wallet && <button type="button" className="secondary" onClick={() => { setReceiveOpen(true); setSendOpen(false); }}>Receive</button>}
+          {wallet && <button type="button" className="secondary" disabled={busy} onClick={() => void refresh()}>Refresh</button>}
+        </div>
+        {wallet && <button type="button" className="link-button" disabled={busy} onClick={() => void signOut()}>Sign out</button>}
+      </section>
+      {wallet && sendOpen && <div className="sheet-backdrop" onClick={() => setSendOpen(false)}><section className="panel sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head"><h2>Send</h2><button type="button" className="toast-close" aria-label="Close send" onClick={() => setSendOpen(false)}>×</button></div>
+        <div className="send-form">
               <label>To (Celo address)</label><input value={sendTo} onChange={(e) => setSendTo(e.target.value.trim())} placeholder="0x…" />
               <div className="row">
                 <div><label>Asset</label><select value={sendAsset} onChange={(e) => { setSendAsset(e.target.value as "USDT" | "CELO"); setSendAmount(""); setSendFeeNote(""); setSendFeeChoice(null); }}><option value="USDT">USDT</option><option value="CELO">CELO</option></select></div>
@@ -1660,17 +1679,15 @@ export default function PocketApp() {
               </div>
               <button type="button" className="secondary" disabled={busy} onClick={() => void fillMaxSend()}>Max</button> <button type="button" disabled={busy || !sendTo || !sendAmount} onClick={() => void sendFunds()}>Send {sendAsset}</button>
               <p className="small">To empty the wallet, tap Max on CELO first (its fee can come from your USDT), then Max on USDT. {sendFeeNote}</p>
-            </div>}
-          </div>}
-          {wallet && walletPending && <div className="notice">Not active yet. Add a little USDt{setupFee ? ", plus about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") for Altana's one-time setup" : ", plus CELO for Altana's one-time setup"}. Then create a pocket here. Until then, only this browser can open this wallet.</div>}
-        </div>
-        <div className="actions">
-          {!wallet && <button disabled={busy || !config?.attributionTag} onClick={() => void createWallet(false)}>Create passkey wallet</button>}
-          {!wallet && <button className="secondary" disabled={busy || !config?.attributionTag} onClick={() => void createWallet(true)}>Sign in</button>}
-          {wallet && <button className="secondary" disabled={busy} onClick={() => void refresh()}>Refresh</button>}
-          {wallet && <button className="secondary" disabled={busy} onClick={() => void signOut()}>Sign out</button>}
-        </div>
-      </section>
+            </div>
+      </section></div>}
+      {wallet && receiveOpen && <div className="sheet-backdrop" onClick={() => setReceiveOpen(false)}><section className="panel sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head"><h2>Receive</h2><button type="button" className="toast-close" aria-label="Close receive" onClick={() => setReceiveOpen(false)}>×</button></div>
+        <p className="small">Send USDT or CELO on Celo to this address.</p>
+        <p className="receive-address"><code>{wallet.address}</code></p>
+        <button type="button" onClick={() => void copyAddress(wallet.address)}>{copied ? "Copied" : "Copy address"}</button>
+      </section></div>}
+      {!wallet && <section className="panel sample-panel"><div className="sample-heading"><span className="sample-label">Sample</span><span className="small">Illustration only · no live payment</span></div><h2>One pocket, one payout</h2><p className="small">A calm walkthrough of what happens when a scheduled pocket is due.</p><div className="sample-flow"><div className="sample-step"><span className="sample-dot">01</span><div><strong>Pocket is due</strong><span>The schedule reaches its next payout time.</span></div></div><div className="sample-step"><span className="sample-dot">02</span><div><strong>Textile swaps USDT to cNGN</strong><span>The wallet stays in control through its limited session.</span></div></div><div className="sample-step"><span className="sample-dot">03</span><div><strong>Recipient gets cNGN</strong><span>The confirmed payout is recorded on Celo.</span></div></div></div></section>}
 
       </>}
         {tab === "new" && <section className="panel form-panel">

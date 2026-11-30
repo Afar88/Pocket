@@ -205,3 +205,15 @@ button.danger { background: #7d2936; border: 1px solid #b4404c; box-shadow: none
   .toast { padding: 9px 10px; font-size: 12px; }
 }
 .send-box { margin-top: 12px; } .send-form { margin-top: 10px; display: grid; gap: 8px; } .send-form input, .send-form select { width: 100%; }
+
+.wallet-card { display: grid; gap: 12px; }
+.balance-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.balance-tile { background: rgba(255,255,255,.04); border-radius: 14px; padding: 12px; display: grid; gap: 4px; }
+.small-balance { font-size: 1.4rem; }
+.wallet-line { margin: 0; }
+.action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.link-button { background: none; border: none; color: var(--muted, #9aa3b8); text-decoration: underline; padding: 0; justify-self: start; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: min(560px, 100%); margin: 0; border-radius: 18px 18px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); max-height: 85vh; overflow: auto; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.receive-address code { word-break: break-all; font-size: .95rem; }
