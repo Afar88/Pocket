@@ -40,6 +40,8 @@ Each pocket has a **daily payout cap in the receiver's currency**. It must be **
 - **USDT pocket:** cap ≥ the USDT amount (1 USDT pocket → cap of at least 1 USDT). These pay 1:1 with no swap, so the card shows "Rate: 1:1, no swap" and there's no rate floor.
 - **Other currencies (cNGN, wARS, wBRL, wMXN, wCOP, IDRX):** cap ≥ USDT amount × rate. Example: 1 USDT at ~1,442 cNGN needs a cap of at least 1,442 cNGN; set ~10% higher for rate moves. The form's tip shows the live figure.
 
+**Cold starts:** the web app runs on Render's free plan, which sleeps after about 15 idle minutes and shows a "Service waking up" screen for up to a minute. A `keep-warm` GitHub Action pings it every 10 minutes to keep it awake; if you still see that screen, wait a moment and it loads.
+
 ### How much to fund (learned from real wallets)
 
 Altana charges every action a relay fee, and it checks that the wallet can cover its **worst-case quote**, not just the fee it ends up charging. Two test wallets hit this, so fund with headroom:
