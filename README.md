@@ -6,13 +6,12 @@
 
 **Track:** Agents Open for Business — Stablecoin Corridors (Textile FX) + Altana agentic wallets.
 
-**Proof: three real mainnet payments from two owner wallets, all tagged `celo_35b1e46e453d`:**
+**Proof: real mainnet payments from a named user's wallet, all tagged `celo_35b1e46e453d`:**
 
-| Pocket | Owner wallet | Payment | When (WAT) | Transaction | Receipt |
+| Pocket | User wallet | Payment | When (WAT) | Transaction | Receipt |
 | --- | --- | --- | --- | --- | --- |
-| #3 "Suzie's birthday party funds" | `0x631b…F165` | 1.10 USDT → 1,586.39 cNGN via Textile FX | 2026-11-29 22:35 | [View](https://celoscan.io/tx/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) | [Open](https://pocket-web.onrender.com/r/3/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) |
-| #4 "Weekly support" | `0x3308…d048` | 1 USDT → 1,441.78 cNGN via Textile FX | 2026-11-29 19:44 | [View](https://celoscan.io/tx/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) | [Open](https://pocket-web.onrender.com/r/4/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) |
-| #7 "chow" (to a college friend) | `0x631b…F165` | 0.49 USDT direct | 2026-11-30 00:07 | [View](https://celoscan.io/tx/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) | [Open](https://pocket-web.onrender.com/r/7/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) |
+| #3 "Suzie's birthday party funds" (for her youngest sister) | `0x631b…F165` | 1.10 USDT → 1,586.39 cNGN via Textile FX | 2026-11-29 22:35 | [View](https://celoscan.io/tx/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) | [Open](https://pocket-web.onrender.com/r/3/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) |
+| #7 "chow" | `0x631b…F165` | 0.49 USDT direct | 2026-11-30 00:07 | [View](https://celoscan.io/tx/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) | [Open](https://pocket-web.onrender.com/r/7/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) |
 
 Each one is a single Altana batch: the transfer (and Textile swap) plus `PocketRegistry.markPaid`, signed by the pocket's session key and sent by the Pocket agent.
 
@@ -80,13 +79,13 @@ Example:
 ```ts
 const result = await verifyTx({
   client,
-  hash: "0x0019bcdbb6169ec3e32f7e7cca60cd18cccb745cbe98cfc20000921a5f22695d"
+  hash: "0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf"
 });
 
 // {
-//   codes: ["altana", "celo_35b1e46e453d"],
+//   codes: ["altana", "celo_35b1e46e453d", "pocket_agent_10132"],
 //   schemaId: 0,
-//   sender: "0x3308329dc148d7ba1c49caff58fdf81dbdfcd048"
+//   sender: "0x631b80c94cfc4a750e3b0fc7672af745923ff165"
 // }
 ```
 
