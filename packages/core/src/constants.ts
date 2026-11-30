@@ -38,9 +38,23 @@ export type TextileTakerProof = { nonce: Hex; issuedAt: number; signature: Hex; 
 /** Textile honours a verified nonce-secret proof for about 12h; refresh at 11h. */
 export const TEXTILE_PROOF_MAX_AGE_MS = 11 * 60 * 60 * 1000;
 export const ERC8004_IDENTITY_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432" as Address;
-/** Pocket's agent on the ERC-8004 identity registry (registered 2026-11-25). */
-export const POCKET_AGENT_ID = 10132n;
-export const POCKET_AGENT_ADDRESS = "0x700E4d3Dd9379fA164AD3E0DeD8fe0731b02f2aE" as Address;
+/**
+ * Pocket's agent on the ERC-8004 identity registry. Registered 2026-11-30 from
+ * the Altana smart-account wallet named on the Loops entry, via
+ * registerAgentIdentity (tx 0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7).
+ */
+export const POCKET_AGENT_ID = 10187n;
+export const POCKET_AGENT_ADDRESS = "0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048" as Address;
+export const POCKET_AGENT_REGISTERED_BLOCK = 84149263n;
+/** First registration (2026-11-25, plain wallet). Payouts before the block above carry pocket_agent_10132. */
+export const POCKET_LEGACY_AGENT_ID = 10132n;
+export const POCKET_LEGACY_AGENT_ADDRESS = "0x700E4d3Dd9379fA164AD3E0DeD8fe0731b02f2aE" as Address;
+/** The agent identity a payout at this block was made under. */
+export function pocketAgentAt(blockNumber: bigint): { id: bigint; address: Address } {
+  return blockNumber < POCKET_AGENT_REGISTERED_BLOCK
+    ? { id: POCKET_LEGACY_AGENT_ID, address: POCKET_LEGACY_AGENT_ADDRESS }
+    : { id: POCKET_AGENT_ID, address: POCKET_AGENT_ADDRESS };
+}
 export const ERC8004_OWNER_OF_ABI = [{
   type: "function", name: "ownerOf", stateMutability: "view",
   inputs: [{ name: "tokenId", type: "uint256" }],

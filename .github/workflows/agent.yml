@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      # Public identity address only; the identity key stays in register.yml.
-      AGENT_ADDRESS: "0x700E4d3Dd9379fA164AD3E0DeD8fe0731b02f2aE"
+      # Public address of the Altana wallet that holds ERC-8004 #10187 (no key needed here).
+      AGENT_ADDRESS: "0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048"
       AGENT_ENC_PRIVATE_KEY: ${{ secrets.AGENT_ENC_PRIVATE_KEY }}
       ATTRIBUTION_TAG: ${{ vars.ATTRIBUTION_TAG }}
       REGISTRY_ADDRESS: ${{ vars.REGISTRY_ADDRESS }}
