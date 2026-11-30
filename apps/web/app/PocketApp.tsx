@@ -816,6 +816,59 @@ export default function PocketApp() {
     } finally { setBusy(false); }
   }
 
+  // Sweep: empty the wallet to one address in a single batch. Quote a 1-unit
+  // version of both transfers first, then send everything minus the fee.
+  // USDT pays the fee when it can (so all CELO goes); otherwise CELO pays it.
+  async function sweepAll() {
+    setBusy(true); setError(""); setSendFeeNote("");
+    try {
+      if (!isAddress(sendTo)) throw new Error("Enter a valid Celo address to send everything to.");
+      await startActionProgress("Send everything", ["Opening passkey…", "Working out the fee", "Sending"]);
+      const { client, activeWallet } = await ensureWriteWallet();
+      if (sendTo.toLowerCase() === activeWallet.address.toLowerCase()) throw new Error("That's this wallet's own address.");
+      // Read live balances (React state may lag behind the chain).
+      const [usdt, celo] = await Promise.all([
+        publicClient.readContract({ address: CELO_USDT as Address, abi: [{ type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "a", type: "address" }], outputs: [{ name: "", type: "uint256" }] }] as const, functionName: "balanceOf", args: [activeWallet.address as Address] }) as Promise<bigint>,
+        publicClient.getBalance({ address: activeWallet.address as Address }) as Promise<bigint>
+      ]);
+      if (usdt <= 0n && celo <= 0n) throw new Error("Nothing to send.");
+      advanceProgress(1);
+      const to = sendTo as Address;
+      const probe = (feeToken: Address) => {
+        const calls = [] as { to: Address; data: Hex; value: bigint }[];
+        if (celo > 0n) calls.push(buildSendCall("CELO", to, 1n));
+        if (usdt > 0n) calls.push(buildSendCall("USDT", to, 1n));
+        return client.quoteExecute({ wallet: activeWallet, signer: activeWallet.signer, calls, feeToken }).catch(() => null);
+      };
+      let feeToken = CELO_USDT as Address;
+      let q = usdt > 0n ? await probe(feeToken) : null;
+      let usdtOut = 0n; let celoOut = 0n;
+      if (q && q.feeTokenDeficit === 0n && usdt > q.fee) {
+        usdtOut = usdt - q.fee;
+        celoOut = celo > q.value ? celo - q.value : 0n;
+      } else {
+        feeToken = NATIVE_TOKEN as Address;
+        q = await probe(feeToken);
+        if (!q || q.feeTokenDeficit > 0n || celo <= q.fee + q.value) throw new Error("The balance can't cover the network fee for a full sweep.");
+        usdtOut = usdt;
+        celoOut = celo - q.fee - q.value;
+      }
+      const calls = [] as { to: Address; data: Hex; value: bigint }[];
+      if (celoOut > 0n) calls.push(buildSendCall("CELO", to, celoOut));
+      if (usdtOut > 0n) calls.push(buildSendCall("USDT", to, usdtOut));
+      if (!calls.length) throw new Error("Nothing left after the fee.");
+      advanceProgress(2);
+      const result = await client.execute({ wallet: activeWallet, signer: activeWallet.signer, calls, feeToken });
+      if (result.status !== "CONFIRMED" || !result.transactionHash) throw new Error("Altana didn't confirm the sweep: " + result.status);
+      setMessage("Sent " + formatUnits(usdtOut, usdtDecimals) + " USDT and " + formatUnits(celoOut, 18) + " CELO. Unused fee stays as dust.");
+      await refresh();
+      finishProgress();
+    } catch (reason) {
+      stopProgress();
+      setError(shortRelayError(reason));
+    } finally { setBusy(false); }
+  }
+
   // Owner actions ask Altana for a fee quote first, so a refusal names its
   // reason (fee short, extra CELO needed) instead of a bare "FAILED (300)".
   // USDT pays by default; when the USDT quote is refused or short, the action
@@ -1678,7 +1731,7 @@ export default function PocketApp() {
                 <div><label>Amount</label><input value={sendAmount} onChange={(e) => { setSendAmount(e.target.value); setSendFeeChoice(null); }} inputMode="decimal" /></div>
               </div>
               <button type="button" className="secondary" disabled={busy} onClick={() => void fillMaxSend()}>Max</button> <button type="button" disabled={busy || !sendTo || !sendAmount} onClick={() => void sendFunds()}>Send {sendAsset}</button>
-              <p className="small">To empty the wallet, tap Max on CELO first (its fee can come from your USDT), then Max on USDT. {sendFeeNote}</p>
+              <button type="button" className="secondary" disabled={busy || !sendTo} onClick={() => void sweepAll()}>Send everything</button><p className="small">Send everything moves all your USDT and CELO to this address in one go, after working out the fee. {sendFeeNote}</p>
             </div>
       </section></div>}
       {wallet && receiveOpen && <div className="sheet-backdrop" onClick={() => setReceiveOpen(false)}><section className="panel sheet" onClick={(e) => e.stopPropagation()}>
