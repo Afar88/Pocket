@@ -6,12 +6,15 @@
 
 **Track:** Agents Open for Business — Stablecoin Corridors (Textile FX) + Altana agentic wallets.
 
-**Proof — pocket #4, a real mainnet payment (1 USDT → 1,441 cNGN):**
+**Proof: three real mainnet payments from two owner wallets, all tagged `celo_35b1e46e453d`:**
 
-| Step | Chain | Link |
-| --- | --- | --- |
-| Payment (transfer + PocketPaid, one batch) | Celo mainnet | [View transaction](https://celoscan.io/tx/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) |
-| Self-verifying receipt page | Celo mainnet | [Open receipt](https://pocket-web.onrender.com/r/4/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) |
+| Pocket | Owner wallet | Payment | When (WAT) | Transaction | Receipt |
+| --- | --- | --- | --- | --- | --- |
+| #3 "Suzie's birthday party funds" | `0x631b…F165` | 1.10 USDT → 1,586.39 cNGN via Textile FX | 2026-11-29 22:35 | [View](https://celoscan.io/tx/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) | [Open](https://pocket-web.onrender.com/r/3/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) |
+| #4 "Weekly support" | `0x3308…d048` | 1 USDT → 1,441.78 cNGN via Textile FX | 2026-11-29 19:44 | [View](https://celoscan.io/tx/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) | [Open](https://pocket-web.onrender.com/r/4/0xdc3dc78a8dcd2fdd258f213b0b436ca92b9e7ecbd026de1d8ae7c68dc01858d8) |
+| #7 "chow" (to a college friend) | `0x631b…F165` | 0.49 USDT direct | 2026-11-30 00:07 | [View](https://celoscan.io/tx/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) | [Open](https://pocket-web.onrender.com/r/7/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) |
+
+Each one is a single Altana batch: the transfer (and Textile swap) plus `PocketRegistry.markPaid`, signed by the pocket's session key and sent by the Pocket agent.
 
 **Contracts and identity:**
 - [PocketRegistry (Celo mainnet)](https://celoscan.io/address/0xb46f314b52511224bc1efd48636e1428b1585766) — `0xb46f314b52511224bc1efd48636e1428b1585766`
