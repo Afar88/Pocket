@@ -12,8 +12,7 @@ import {
   ALTANA_KEYSTORE_ABI,
   openSealed,
   POCKET_AGENT_ID,
-  type TextileTakerProof
-} from "@pocket/core";
+  type TextileTakerProof, decodeSession } from "@pocket/core";
 import {
   getAddress,
   keccak256,
@@ -54,7 +53,7 @@ export async function createPocketSession(
   }
   const sessionKey = openSealed(config.encPrivateKey, pocket.encryptedSessionKey);
   const signer = signerFromPrivateKey(sessionKey);
-  const stored = JSON.parse(pocket.serializedSession) as SerializedSession;
+  const stored = JSON.parse(decodeSession(pocket.serializedSession)) as SerializedSession;
   // deserializeSession refuses a signer that does not match the stored key.
   const session = deserializeSession(stored, signer) as AgentSession;
   session.takerProof = (stored as { takerProof?: TextileTakerProof }).takerProof;
