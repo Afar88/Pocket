@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createClient,
   serializeSession,
-  signOrderTypedData,
+  
   buildSetCheckerApprovalCall,
   keyHashForSessionOrKey,
+  approvedSignatureCheckers,
   CELO,
   signerFromPrivateKey, signerFromPasskey, NATIVE_TOKEN } from "@altananetwork/sdk";
 import {
@@ -19,8 +20,8 @@ import {
   parseUnits,
   zeroHash,
   toEventSelector,
-  bytesToHex,
-  keccak256,
+  
+  
   type Address,
   type Hex
 } from "viem";
@@ -47,8 +48,6 @@ import {
   TEXTILE_VAULT_EXECUTOR,
   PERMIT2,
   SIGNATURE_CHECKERS,
-  TEXTILE_TAKER_TYPES,
-  type TextileTakerProof
 } from "@pocket/core";
 
 type AppConfig = {
@@ -291,6 +290,17 @@ type ProgressStep = { label: string; state: "pending" | "active" | "done" | "sto
 const ZERO = "0x0000000000000000000000000000000000000000" as Address;
 const SESSION_SKIP_GRACE_SECONDS = 60 * 60;
 const POCKET_EVENTS_ABI = [POCKET_CREATED_EVENT] as const;
+// What goes onchain with approveAgent. Textile quotes use Pocket's partner key,
+// so the owner-signed takerProof (about 1.3 KB) is dropped: it cut the write's
+// gas by roughly 900k, which kept "Give agent access" under Altana's relay limit.
+function onchainSession(serialized: string): string {
+  try {
+    const parsed = JSON.parse(serialized) as Record<string, unknown>;
+    delete parsed.takerProof;
+    return JSON.stringify(parsed);
+  } catch { return serialized; }
+}
+
 function shortAddress(value: string): string { return value.length > 12 ? value.slice(0, 6) + "…" + value.slice(-4) : value; }
 // Rebuild the agent key's public details from the newest live pocket
 // approval. Returns null when no pocket carries a live key.
@@ -1234,7 +1244,7 @@ export default function PocketApp() {
               BigInt(sessionMeta.usdtDailyCap),
               payoutCapRaw,
               sessionMeta.encryptedSessionKey,
-              sessionMeta.serializedSession
+              onchainSession(sessionMeta.serializedSession)
             ]
           }),
           value: 0n
@@ -1411,7 +1421,7 @@ export default function PocketApp() {
             BigInt(sessionMeta.usdtDailyCap),
             activePocket.payoutDailyCap,
             sessionMeta.encryptedSessionKey,
-            sessionMeta.serializedSession
+            onchainSession(sessionMeta.serializedSession)
           ]
         }),
         value: 0n
@@ -1421,10 +1431,16 @@ export default function PocketApp() {
       // non-USDT payouts; doing it here heals an existing key instead of paying
       // for a new one. Re-approving an approved checker is harmless.
       const needsCheckers = activePocket.payoutToken.toLowerCase() !== CELO_USDT.toLowerCase();
-      const checkerCalls = needsCheckers && sessionMeta.keyHash
-        ? SIGNATURE_CHECKERS.map((checker) =>
-            buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true }))
-        : [];
+      // Only add checkers the key is actually missing, so a healthy key pays nothing extra.
+      let missingCheckers: readonly Address[] = [];
+      if (needsCheckers && sessionMeta.keyHash) {
+        try {
+          const approved = (await approvedSignatureCheckers(publicClient as unknown as Parameters<typeof approvedSignatureCheckers>[0], activeWallet.address as Address, sessionMeta.keyHash as Hex)).map((a) => a.toLowerCase());
+          missingCheckers = SIGNATURE_CHECKERS.filter((checker) => !approved.includes(checker.toLowerCase()));
+        } catch { missingCheckers = SIGNATURE_CHECKERS; }
+      }
+      const checkerCalls = missingCheckers.map((checker) =>
+        buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash as Hex, checker, isApproved: true }));
       advanceProgress(1);
       await sendOwnerCalls([...checkerCalls, call]);
       setMessage("Agent can now pay this pocket.");
@@ -1434,24 +1450,6 @@ export default function PocketApp() {
       stopProgress();
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally { setBusy(false); }
-  }
-  // The wallet owner is a super-admin key, so its ERC-1271 signature verifies
-  // from ANY caller — no checker approval needed. Signing TakerControl with it
-  // produces a takerProof Textile accepts for ~12 hours via the nonce secret.
-  async function signTextileProof(activeWallet: { address: Address; signer: unknown }): Promise<TextileTakerProof> {
-    const nonceSecret = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
-    const nonce = keccak256(nonceSecret);
-    const issuedAt = Date.now();
-    const signature = await signOrderTypedData(
-      { signer: activeWallet.signer, walletAddress: activeWallet.address } as Parameters<typeof signOrderTypedData>[0],
-      {
-        domain: { name: "Textile Taker Control", version: "1", chainId: CELO_CHAIN_ID },
-        types: TEXTILE_TAKER_TYPES,
-        primaryType: "TakerControl",
-        message: { taker: activeWallet.address, chainId: BigInt(CELO_CHAIN_ID), nonce, issuedAt: BigInt(issuedAt) }
-      }
-    );
-    return { nonce, issuedAt, signature, nonceSecret };
   }
 
   async function grantSession() {
@@ -1539,7 +1537,7 @@ export default function PocketApp() {
       // The session private key stays out of the browser: it is sealed to the
       // agent's X25519 public key and only the ciphertext goes onchain.
       const encryptedSessionKey = sealToAgent(config.agentEncPublicKey as Hex, secret);
-      const serializedSession = JSON.stringify({ ...serializeSession(session), takerProof: await signTextileProof(activeWallet) });
+      const serializedSession = JSON.stringify(serializeSession(session));
       const meta: SessionMeta = {
         publicKey: session.publicKey,
         keyId: session.keyId,
