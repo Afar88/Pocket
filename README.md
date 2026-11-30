@@ -12,6 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 | #3 "Suzie's birthday party funds" (for her youngest sister) | `0x631b…F165` | 1.10 USDT → 1,586.39 cNGN via Textile FX | 2026-11-29 22:35 | [View](https://celoscan.io/tx/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) | [Open](https://pocket-web.onrender.com/r/3/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) |
 | #7 "chow" | `0x631b…F165` | 0.49 USDT direct | 2026-11-30 00:07 | [View](https://celoscan.io/tx/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) | [Open](https://pocket-web.onrender.com/r/7/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) |
+| #11 "Detty December" | `0x631b…F165` | 2 USDT → 3,483.56 wARS via Textile FX (first payout tagged `pocket_agent_10187`) | 2026-11-30 20:30 | [View](https://celoscan.io/tx/0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f) | [Open](https://pocket-web.onrender.com/r/11/0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f) |
 | #10 builder test (Textile partner key) | `0x3308…d048` | 1 USDT → 1,449.23 cNGN via Textile FX | 2026-11-30 14:00 | [View](https://celoscan.io/tx/0xcce94ca0df29b73835cdb3369bfe53eefe1a1823b21b25b210a01aed4a1120ba) | — |
 
 Each one is a single Altana batch: the transfer (and Textile swap) plus `PocketRegistry.markPaid`, signed by the pocket's session key and sent by the Pocket agent.
