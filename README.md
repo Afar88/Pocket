@@ -43,6 +43,10 @@ Each pocket has a **daily payout cap in the receiver's currency**. It must be **
 
 **Cold starts:** the web app runs on Render's free plan, which sleeps after about 15 idle minutes and shows a "Service waking up" screen for up to a minute. A `keep-warm` GitHub Action pings it every 10 minutes to keep it awake; if you still see that screen, wait a moment and it loads.
 
+### Agent identity (ERC-8004)
+
+Following the organizers' guidance, Pocket's ERC-8004 identity is registered **from the Altana smart-account wallet named on the entry**, using the SDK's `registerAgentIdentity` (a passkey wallet must approve it, so it is a button: **Agent key → Register agent identity**, one passkey tap, small relay fee). Users never register anything: the agent stamps `pocket_agent_<id>` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet. Payouts before 2026-11-30 carry `pocket_agent_10132`, our first registration (held by the plain wallet `0x700E…f2aE`).
+
 ### How much to fund (learned from real wallets)
 
 Altana charges every action a relay fee, and it checks that the wallet can cover its **worst-case quote**, not just the fee it ends up charging. Two test wallets hit this, so fund with headroom:

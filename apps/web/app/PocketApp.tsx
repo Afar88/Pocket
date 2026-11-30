@@ -515,6 +515,7 @@ export default function PocketApp() {
   // Send: move USDT or CELO straight out of the wallet with the owner passkey.
   const [sendOpen, setSendOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
+  const [agentIdentity, setAgentIdentity] = useState<string | null>(null);
   const [sendTo, setSendTo] = useState("");
   const [sendAsset, setSendAsset] = useState<"USDT" | "CELO">("USDT");
   const [sendAmount, setSendAmount] = useState("");
@@ -633,6 +634,14 @@ export default function PocketApp() {
     void load(0);
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!wallet?.address) { setAgentIdentity(null); return; }
+    try {
+      const raw = window.localStorage.getItem("pocket.agentIdentity." + wallet.address.toLowerCase());
+      setAgentIdentity(raw ? (JSON.parse(raw) as { agentId?: string }).agentId ?? null : null);
+    } catch { setAgentIdentity(null); }
+  }, [wallet?.address]);
 
   const fetchTextileRate = useCallback(async (currency: (typeof POCKET_CURRENCIES)[number]): Promise<TextileRate> => {
     const controller = new AbortController();
@@ -1612,6 +1621,42 @@ export default function PocketApp() {
     } finally { setBusy(false); }
   }
 
+  // ERC-8004: register the agent identity from this Altana smart-account
+  // wallet (organizers: "register from wallet.address; on a passkey wallet use
+  // registerAgentIdentity"). One passkey approval, one small relay fee.
+  async function registerIdentity() {
+    setBusy(true); setError("");
+    try {
+      await startActionProgress("Register agent identity", ["Opening passkey…", "Registering on ERC-8004"]);
+      const { client, activeWallet } = await ensureWriteWallet();
+      advanceProgress(1);
+      const outcome = await client.registerAgentIdentity({
+        wallet: activeWallet,
+        signer: activeWallet.signer,
+        chainId: CELO_CHAIN_ID,
+        feeToken: [CELO_USDT, NATIVE_TOKEN],
+        identity: {
+          name: "Pocket",
+          description: "Pocket's AI agent pays people on schedule in their own local stablecoin (cNGN, wARS, wBRL, wMXN, wCOP, IDRX) from the owner's Altana wallet, swapped live on Textile FX.",
+          endpoint: "https://pocket-web.onrender.com"
+        }
+      });
+      if (outcome.status === "registered") {
+        window.localStorage.setItem("pocket.agentIdentity." + activeWallet.address.toLowerCase(), JSON.stringify(outcome));
+        setAgentIdentity(outcome.agentId);
+        setMessage("Registered ERC-8004 agent #" + outcome.agentId + (outcome.transactionHash ? " (" + shortAddress(outcome.transactionHash) + ")" : "") + ".");
+      } else if (outcome.status === "skipped") {
+        throw new Error(outcome.reason === "already-registered" ? "This wallet already owns an ERC-8004 agent." : "Registration skipped: " + outcome.reason);
+      } else {
+        throw new Error("Registration failed: " + outcome.reason);
+      }
+      finishProgress();
+    } catch (reason) {
+      stopProgress();
+      setError(shortRelayError(reason));
+    } finally { setBusy(false); }
+  }
+
   async function revokeSession() {
     setBusy(true); setError("");
     try {
@@ -1787,7 +1832,7 @@ export default function PocketApp() {
 
         {tab === "key" && <section className="panel session-panel">
           <div className="section-heading"><div><h2>Agent key <Info text="A limited key that lets Pocket's agent pay your pockets. It can only send in your pocket currencies, let Textile swap USDT, and mark pockets paid or skipped. It can't edit your pockets, and it never spends more than your daily limit, fees included. It's locked so only the agent can open it." /></h2></div>{sessionMeta && <span className={"status-pill " + (sessionIsExpired ? "expired" : "active")}>{sessionIsExpired ? "Expired" : "Active"}</span>}</div>
-          {sessionMeta ? <div className="session-summary"><div className="limit-grid"><div className="limit-tile"><span>Daily USDT cap</span><strong className="mono">{formatUnits(BigInt(sessionMeta.usdtDailyCap), usdtDecimals)} USDT</strong></div><div className="limit-tile"><span>Session spend</span><strong className="mono">{spendMeter ? "Today: $" + formatUnits(spendMeter.used, usdtDecimals) + " of $" + formatUnits(spendMeter.cap, usdtDecimals) + " used, expires " + new Date(sessionMeta.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Spend unavailable"}</strong></div></div><div className="session-detail"><span>Expiry</span><strong>{new Date(sessionMeta.expiry * 1000).toLocaleString()}</strong></div><div className="session-detail"><span>Key ID</span><code>{shortAddress(sessionMeta.keyId)}</code></div><div className="contract-list"><span className="contract-heading">Allowed contracts</span><div className="contract-item"><span>Textile reactor + vault executor + Permit2 · execute and signature check</span><code>{shortAddress(TEXTILE_REACTOR)}</code></div><div className="contract-item"><span>Textile vault executor · fill and signature check</span><code>{shortAddress(TEXTILE_VAULT_EXECUTOR)}</code></div><div className="contract-item"><span>USDT · approve</span><code>{shortAddress(CELO_USDT)}</code></div><div className="contract-item"><span>Currencies it can pay</span><code>{(sessionMeta.payoutTokens ?? []).map((token)=>POCKET_CURRENCIES.find((c)=>c.address.toLowerCase()===token.toLowerCase())?.symbol ?? shortAddress(token)).join(", ") || "Regrant session for v2 token permissions"}</code></div><div className="contract-item"><span>PocketRegistry · markPaid / skipPocket</span><code>{config?.registryAddress ? shortAddress(config.registryAddress) : "Unavailable"}</code></div></div><p className="small">Onchain limits. Revoke anytime to stop the agent.</p><button className="danger revoke-button" disabled={busy || !wallet || !readyForWrites} onClick={() => void revokeSession()}>Revoke key</button></div> : <><p className="small">Set the limits before granting the agent access. You can revoke the key later.</p><div className="row">
+          {sessionMeta ? <div className="session-summary"><div className="limit-grid"><div className="limit-tile"><span>Daily USDT cap</span><strong className="mono">{formatUnits(BigInt(sessionMeta.usdtDailyCap), usdtDecimals)} USDT</strong></div><div className="limit-tile"><span>Session spend</span><strong className="mono">{spendMeter ? "Today: $" + formatUnits(spendMeter.used, usdtDecimals) + " of $" + formatUnits(spendMeter.cap, usdtDecimals) + " used, expires " + new Date(sessionMeta.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Spend unavailable"}</strong></div></div><div className="session-detail"><span>Expiry</span><strong>{new Date(sessionMeta.expiry * 1000).toLocaleString()}</strong></div><div className="session-detail"><span>Key ID</span><code>{shortAddress(sessionMeta.keyId)}</code></div><div className="contract-list"><span className="contract-heading">Allowed contracts</span><div className="contract-item"><span>Textile reactor + vault executor + Permit2 · execute and signature check</span><code>{shortAddress(TEXTILE_REACTOR)}</code></div><div className="contract-item"><span>Textile vault executor · fill and signature check</span><code>{shortAddress(TEXTILE_VAULT_EXECUTOR)}</code></div><div className="contract-item"><span>USDT · approve</span><code>{shortAddress(CELO_USDT)}</code></div><div className="contract-item"><span>Currencies it can pay</span><code>{(sessionMeta.payoutTokens ?? []).map((token)=>POCKET_CURRENCIES.find((c)=>c.address.toLowerCase()===token.toLowerCase())?.symbol ?? shortAddress(token)).join(", ") || "Regrant session for v2 token permissions"}</code></div><div className="contract-item"><span>PocketRegistry · markPaid / skipPocket</span><code>{config?.registryAddress ? shortAddress(config.registryAddress) : "Unavailable"}</code></div></div><p className="small">Onchain limits. Revoke anytime to stop the agent.</p><button className="danger revoke-button" disabled={busy || !wallet || !readyForWrites} onClick={() => void revokeSession()}>Revoke key</button><div className="identity-row">{agentIdentity ? <p className="small">ERC-8004 agent #{agentIdentity}, registered from this wallet.</p> : <><p className="small">Register Pocket's ERC-8004 agent identity from this Altana wallet (one passkey tap, small fee).</p><button className="secondary" disabled={busy || !wallet || !readyForWrites} onClick={() => void registerIdentity()}>Register agent identity</button></>}</div></div> : <><p className="small">Set the limits before granting the agent access. You can revoke the key later.</p><div className="row">
             <div><label>USDT the agent can spend per day <Info text="One limit shared by all pockets on this key." /></label><select value={usdtCap} onChange={(e) => setUsdtCap(e.target.value)}>{USDT_DAILY_CAP_CHOICES.map((choice) => <option key={choice} value={choice}>{choice} USDT</option>)}</select></div>
           </div>
           <label>Key expires in <Info text="Each new key costs an Altana fee in CELO, so a longer key means fewer fees." /></label>
