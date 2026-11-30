@@ -48,6 +48,8 @@ import {
   TEXTILE_VAULT_EXECUTOR,
   PERMIT2,
   SIGNATURE_CHECKERS,
+  encodeSession,
+  decodeSession
 } from "@pocket/core";
 
 type AppConfig = {
@@ -297,7 +299,7 @@ function onchainSession(serialized: string): string {
   try {
     const parsed = JSON.parse(serialized) as Record<string, unknown>;
     delete parsed.takerProof;
-    return JSON.stringify(parsed);
+    return encodeSession(JSON.stringify(parsed));
   } catch { return serialized; }
 }
 
@@ -314,7 +316,7 @@ function sessionFromPockets(
     .sort((a, b) => (a.sessionExpiry > b.sessionExpiry ? -1 : a.sessionExpiry < b.sessionExpiry ? 1 : 0));
   for (const p of live) {
     try {
-      const stored = JSON.parse(p.serializedSession) as {
+      const stored = JSON.parse(decodeSession(p.serializedSession)) as {
         publicKey: Hex; expiry: number;
         permissions?: { calls?: { to: string; signature?: string }[]; spend?: { token?: string; limit: string }[] };
       };
@@ -335,7 +337,7 @@ function sessionFromPockets(
         payoutDailyCaps,
         payoutTokens,
         encryptedSessionKey: p.encryptedSessionKey,
-        serializedSession: p.serializedSession
+        serializedSession: decodeSession(p.serializedSession)
       };
     } catch { /* unreadable record: try the next pocket */ }
   }
@@ -884,7 +886,24 @@ export default function PocketApp() {
   // USDT pays by default; when the USDT quote is refused or short, the action
   // pays its fee in CELO instead. A bundle the relay refused never reached a
   // block, so retrying it once in CELO cannot double-send.
+  // Altana's relay refuses intents that are too heavy. Estimate the calls' gas
+  // first (no passkey, no fee) and stop with a plain reason if it's near the limit.
+  const RELAY_GAS_SOFT_LIMIT = 2_600_000n;
+  async function preflightGas(calls: readonly { to: Address; data: Hex; value: bigint }[]) {
+    const from = wallet?.address as Address | undefined;
+    if (!from) return;
+    let total = 0n;
+    for (const call of calls) {
+      try { total += await publicClient.estimateGas({ account: from, to: call.to, data: call.data, value: call.value }); }
+      catch { return; } // can't estimate (e.g. needs funds first): let Altana's quote decide
+    }
+    if (total > RELAY_GAS_SOFT_LIMIT) {
+      throw new Error("This change is too large for Altana's relay (about " + (Number(total) / 1e6).toFixed(1) + "M gas). Nothing was sent and no fee was charged. Try a key that covers fewer currencies, or contact the Pocket team.");
+    }
+  }
+
   async function sendOwnerCalls(calls: readonly { to: Address; data: Hex; value: bigint }[]) {
+    await preflightGas(calls);
     const { client, activeWallet } = await ensureWriteWallet();
     const base = { wallet: activeWallet, signer: activeWallet.signer, calls: [...calls] };
     const describe = (q: { fee: bigint; feeToken: Address; value: bigint; feeTokenDeficit: bigint }) => {
@@ -1577,7 +1596,7 @@ export default function PocketApp() {
         data: encodeFunctionData({
           abi: POCKET_REGISTRY_ABI,
           functionName: "approveAgent",
-          args: [p.id, activeWallet.address as Address, session.keyId, BigInt(registryPaymentCutoff), usdtLimit, p.payoutDailyCap, encryptedSessionKey, serializedSession]
+          args: [p.id, activeWallet.address as Address, session.keyId, BigInt(registryPaymentCutoff), usdtLimit, p.payoutDailyCap, encryptedSessionKey, onchainSession(serializedSession)]
         }),
         value: 0n
       }));

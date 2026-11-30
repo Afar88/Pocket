@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "fflate": "^0.8.2",
     "tweetnacl": "^1.0.3",
     "viem": "^2.37.0"
   }
