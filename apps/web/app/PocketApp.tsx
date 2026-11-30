@@ -1665,8 +1665,8 @@ export default function PocketApp() {
           {wallet && walletPending && <div className="notice">Not active yet. Add a little USDt{setupFee ? ", plus about " + setupFee.celo + " CELO (about $" + setupFee.usd + ") for Altana's one-time setup" : ", plus CELO for Altana's one-time setup"}. Then create a pocket here. Until then, only this browser can open this wallet.</div>}
         </div>
         <div className="actions">
-          <button disabled={busy || !config?.attributionTag} onClick={() => void createWallet(false)}>Create passkey wallet</button>
-          <button className="secondary" disabled={busy || !config?.attributionTag} onClick={() => void createWallet(true)}>Sign in</button>
+          {!wallet && <button disabled={busy || !config?.attributionTag} onClick={() => void createWallet(false)}>Create passkey wallet</button>}
+          {!wallet && <button className="secondary" disabled={busy || !config?.attributionTag} onClick={() => void createWallet(true)}>Sign in</button>}
           {wallet && <button className="secondary" disabled={busy} onClick={() => void refresh()}>Refresh</button>}
           {wallet && <button className="secondary" disabled={busy} onClick={() => void signOut()}>Sign out</button>}
         </div>
