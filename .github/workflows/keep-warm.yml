@@ -1,0 +1,19 @@
+name: Keep web app warm
+
+# Render's free plan sleeps the web app after ~15 idle minutes, so the first
+# visitor sees a "waking up" screen. A tiny ping every 10 minutes keeps it awake.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Pocket web
+        run: curl -fsS -m 90 -o /dev/null -w "pocket-web %{http_code} in %{time_total}s\n" https://pocket-web.onrender.com/api/config || true
