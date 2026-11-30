@@ -34,6 +34,12 @@ People abroad want to send money home on a schedule without handing custody to a
 4. The agent pays on schedule; receipts verify themselves onchain. Revoke the key anytime from the same page.
 5. **Nothing to refresh.** Textile quotes use Pocket's partner API key (`TEXTILE_API_KEY` repository secret), so there's no signature to renew.
 
+### Daily payout cap
+
+Each pocket has a **daily payout cap in the receiver's currency**. It must be **at least what one payout delivers**, or the payout is skipped:
+- **USDT pocket:** cap ≥ the USDT amount (1 USDT pocket → cap of at least 1 USDT). These pay 1:1 with no swap, so the card shows "Rate: 1:1, no swap" and there's no rate floor.
+- **Other currencies (cNGN, wARS, wBRL, wMXN, wCOP, IDRX):** cap ≥ USDT amount × rate. Example: 1 USDT at ~1,442 cNGN needs a cap of at least 1,442 cNGN; set ~10% higher for rate moves. The form's tip shows the live figure.
+
 ### How much to fund (learned from real wallets)
 
 Altana charges every action a relay fee, and it checks that the wallet can cover its **worst-case quote**, not just the fee it ends up charging. Two test wallets hit this, so fund with headroom:
