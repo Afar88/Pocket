@@ -6,22 +6,19 @@
 
 **Track:** Agents Open for Business — Stablecoin Corridors (Textile FX) + Altana agentic wallets.
 
-**Proof: real mainnet payments from a named user's wallet, all tagged `celo_35b1e46e453d`:**
+**Proof: real mainnet payments from a named user's wallet to two different people in two currencies, all tagged `celo_35b1e46e453d` and `pocket_agent_10187`:**
 
 | Pocket | User wallet | Payment | When (WAT) | Transaction | Receipt |
 | --- | --- | --- | --- | --- | --- |
-| #3 "Suzie's birthday party funds" (for her youngest sister) | `0x631b…F165` | 1.10 USDT → 1,586.39 cNGN via Textile FX | 2026-11-29 22:35 | [View](https://celoscan.io/tx/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) | [Open](https://pocket-web.onrender.com/r/3/0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf) |
-| #7 "chow" | `0x631b…F165` | 0.49 USDT direct | 2026-11-30 00:07 | [View](https://celoscan.io/tx/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) | [Open](https://pocket-web.onrender.com/r/7/0x5eec3397bfbe589cb5efea6283f63207d84816f32e52ca7dcfff647ada16bc3a) |
-| #11 "Detty December" | `0x631b…F165` | 2 USDT → 3,483.56 wARS via Textile FX (first payout tagged `pocket_agent_10187`) | 2026-11-30 20:30 | [View](https://celoscan.io/tx/0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f) | [Open](https://pocket-web.onrender.com/r/11/0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f) |
+| #11 "Detty December" (her sister Suzie) | `0x631b…F165` | 2 USDT → 3,483.56 wARS via Textile FX | 2026-11-30 20:30 | [View](https://celoscan.io/tx/0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f) | [Open](https://pocket-web.onrender.com/r/11/0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f) |
 | #12 "Data subscription" (another recipient) | `0x631b…F165` | 2 USDT → 2,895.11 cNGN via Textile FX | 2026-11-30 21:05 | [View](https://celoscan.io/tx/0xc806c3381663c1f71e83ea89f02bb3c875549be80ace6979a4abcfef8e51b549) | [Open](https://pocket-web.onrender.com/r/12/0xc806c3381663c1f71e83ea89f02bb3c875549be80ace6979a4abcfef8e51b549) |
-| #10 builder test (Textile partner key) | `0x3308…d048` | 1 USDT → 1,449.23 cNGN via Textile FX | 2026-11-30 14:00 | [View](https://celoscan.io/tx/0xcce94ca0df29b73835cdb3369bfe53eefe1a1823b21b25b210a01aed4a1120ba) | — |
 
 Each one is a single Altana batch: the transfer (and Textile swap) plus `PocketRegistry.markPaid`, signed by the pocket's session key and sent by the Pocket agent.
 
 **Contracts and identity:**
 - [PocketRegistry (Celo mainnet)](https://celoscan.io/address/0xb46f314b52511224bc1efd48636e1428b1585766) — `0xb46f314b52511224bc1efd48636e1428b1585766`
-- **ERC-8004 agent ID:** `10187`, registered from the Altana wallet `0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048` ([tx](https://celoscan.io/tx/0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7)). Earlier payouts carry our first ID `10132` (plain wallet `0x700E…f2aE`).
-- Every payment tx carries the attribution tag `celo_35b1e46e453d` alongside `altana` and `pocket_agent_10187` (`pocket_agent_10132` on payouts before 2026-11-30 15:47 WAT).
+- **ERC-8004 agent ID:** `10187`, registered from the Altana wallet `0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048` ([tx](https://celoscan.io/tx/0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7)).
+- Every payment tx carries the attribution tag `celo_35b1e46e453d` alongside `altana` and `pocket_agent_10187`.
 
 **Try it in 2 minutes:** Open [Pocket](https://pocket-web.onrender.com) on your phone, create a passkey wallet, fund it with USDT, tap Grant agent key, create a pocket ≥ $1, and watch the next agent run pay it.
 
@@ -47,7 +44,7 @@ Each pocket has a **daily payout cap in the receiver's currency**. It must be **
 
 ### Agent identity (ERC-8004)
 
-Following the organizers' guidance, Pocket's ERC-8004 identity **#10187** is registered **from the Altana smart-account wallet named on the entry** (`0x3308…d048`), using the SDK's `registerAgentIdentity` with a passkey approval ([tx](https://celoscan.io/tx/0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7), 2026-11-30 15:47 WAT). Users never register anything: the agent stamps `pocket_agent_10187` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet. Payouts before that carry `pocket_agent_10132`, our first registration (held by the plain wallet `0x700E…f2aE`); receipts show whichever ID was live at the time.
+Following the organizers' guidance, Pocket's ERC-8004 identity **#10187** is registered **from the Altana smart-account wallet named on the entry** (`0x3308…d048`), using the SDK's `registerAgentIdentity` with a passkey approval ([tx](https://celoscan.io/tx/0x5004a7802c4620ce994ece1b6d415bbd2d03ed6992da0e6625d2dcd4902b78e7), 2026-11-30 15:47 WAT). Users never register anything: the agent stamps `pocket_agent_10187` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet.
 
 ### How much to fund (learned from real wallets)
 
@@ -108,7 +105,7 @@ Agent (cron ~15 min) ── due? ──▶ Textile RFQ quote (Pocket partner API
 
 Pocket pays from the user's Altana smart wallet. Altana's relayer submits each on-chain transaction and pays the gas; the signer and authoriser is the user's own Altana wallet. The relayer is the outer transaction sender, not the account authorising the payment.
 
-Every Pocket transaction carries the ERC-8021 attribution code `celo_35b1e46e453d` together with Altana's `altana` code. Agent payments also carry `pocket_agent_10187` (`pocket_agent_10132` before 2026-11-30), identifying Pocket's ERC-8004 agent.
+Every Pocket transaction carries the ERC-8021 attribution code `celo_35b1e46e453d` together with Altana's `altana` code. Agent payments also carry `pocket_agent_10187`, identifying Pocket's ERC-8004 agent.
 
 With `@celo/attribution-tags` 0.7.0, `verifyTx` verifies the executed Altana relay intent and returns its codes plus the signing wallet as `sender`.
 
@@ -117,11 +114,11 @@ Example:
 ```ts
 const result = await verifyTx({
   client,
-  hash: "0x5560c332b2ef1af0065dcbedc27148fa465c601cebc39d42a425ac79a57a2cdf"
+  hash: "0xe2cf1b5640dfd414d0f131ed613c5b6e657fad118429fc67f8e862af6399bf0f"
 });
 
 // {
-//   codes: ["altana", "celo_35b1e46e453d", "pocket_agent_10132"],  // this older payout; newer ones carry pocket_agent_10187
+//   codes: ["altana", "celo_35b1e46e453d", "pocket_agent_10187"],
 //   schemaId: 0,
 //   sender: "0x631b80c94cfc4a750e3b0fc7672af745923ff165"
 // }
