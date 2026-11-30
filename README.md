@@ -45,7 +45,7 @@ Each pocket has a **daily payout cap in the receiver's currency**. It must be **
 
 ### Agent identity (ERC-8004)
 
-Following the organizers' guidance, Pocket's ERC-8004 identity is registered **from the Altana smart-account wallet named on the entry**, using the SDK's `registerAgentIdentity` (a passkey wallet must approve it, so it is a button: **Agent key → Register agent identity**, one passkey tap, small relay fee). Users never register anything: the agent stamps `pocket_agent_<id>` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet. Payouts before 2026-11-30 carry `pocket_agent_10132`, our first registration (held by the plain wallet `0x700E…f2aE`).
+Following the organizers' guidance, Pocket's ERC-8004 identity is registered **from the Altana smart-account wallet named on the entry**, using the SDK's `registerAgentIdentity` (a passkey wallet must approve it, so it is a button: **Agent key → Register agent identity**, one passkey tap, small relay fee). The button only appears for Pocket's operator wallet (`0x3308…d048`); regular users never see it. Users never register anything: the agent stamps `pocket_agent_<id>` plus the app tag `celo_35b1e46e453d` on every payout from any user's wallet. Payouts before 2026-11-30 carry `pocket_agent_10132`, our first registration (held by the plain wallet `0x700E…f2aE`).
 
 ### How much to fund (learned from real wallets)
 
