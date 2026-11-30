@@ -51,7 +51,7 @@ Set these environment variables on `pocket-web`:
 | `REGISTRY_ADDRESS` | The deployed PocketRegistry address |
 | `AGENT_ENC_PUBLIC_KEY` | Public half of the agent encryption keypair; safe to expose to the web app |
 
-The three values marked `sync: false` are entered in Render's environment settings. Never configure either agent private key on Render. In particular, `AGENT_PRIVATE_KEY` and `AGENT_ENC_PRIVATE_KEY` belong only in GitHub Actions repository secrets.
+The three values marked `sync: false` are entered in Render's environment settings. Never configure the agent encryption private key on Render: `AGENT_ENC_PRIVATE_KEY` belongs only in GitHub Actions repository secrets.
 
 ## 4. Configure the scheduled agent in GitHub Actions
 
@@ -61,7 +61,6 @@ In the repository's **Settings → Secrets and variables → Actions**, add thes
 
 | Secret | Purpose |
 | --- | --- |
-| `AGENT_PRIVATE_KEY` | The agent identity wallet's key. Used only by `register.yml` (ERC-8004 registration). The scheduled `agent.yml` passes the public `AGENT_ADDRESS` instead and never receives this key. |
 | `AGENT_ENC_PRIVATE_KEY` | Private half of the agent encryption keypair |
 
 Add these repository Actions variables:
@@ -81,7 +80,7 @@ Generate the keypair locally with:
 
 Copy the **public** half into Render as `AGENT_ENC_PUBLIC_KEY`. Store the **private** half in the GitHub Actions repository secret `AGENT_ENC_PRIVATE_KEY`. Keep the generated private half out of the repository, Render, build logs, pull requests, and chat.
 
-The agent identity key is configured once as the GitHub Actions secret `AGENT_PRIVATE_KEY` and is read only by the registration workflow; the payment loop uses the public `AGENT_ADDRESS` and signs nothing with an EOA. The web app only needs the agent's public encryption key. **Users never generate, copy, or paste a session private key.**
+There is no agent EOA key: the payment loop acts only through each user's Altana session key, and `AGENT_ADDRESS` is just the public address of the Altana wallet that owns the ERC-8004 identity. The web app only needs the agent's public encryption key. **Users never generate, copy, or paste a session private key.**
 
 ## 6. Create a wallet and grant the agent session
 
@@ -116,23 +115,19 @@ For the first payment:
 
 Do not treat an agent log as proof of payment by itself. Verify the transaction receipt, recipient cNGN balance, registry events, and session status onchain.
 
-## 8. ERC-8004 registration (optional, separate transaction)
+## 8. ERC-8004 identity (one-time, from the Altana wallet)
 
-The command below is deliberately not run by the build or deployment workflow. It submits a real Celo mainnet transaction when you invoke it.
-
-    npm run register:agent
+Pocket's ERC-8004 identity is owned by the **Altana smart-account wallet** that is named on the hackathon entry, as Altana and the organizers require: never a separate empty wallet, the session key, or the relay. A passkey wallet is not auto-registered by the SDK, so the identity was created once with `client.registerAgentIdentity({ wallet, signer })` and a passkey approval (#10187, from `0x3308…d048`, tx `0x5004a780…78e7`). The wallet pays gas; the registry charges no fee. The one-time button used for this has been removed from the app.
 
 Pocket's registry payment cutoff is set one hour before the Altana SDK key expiry. That hour is reserved for the still-valid Altana session to publish the agent-only `session_expired` skip event; payment marks are already blocked by the registry during that window.
 
-The current script registers the `AGENT_PRIVATE_KEY` EOA as the ERC-8004 identity owner, not the user's Altana smart-wallet address. Check `OPEN_QUESTIONS.md` before running it if the identity should belong to the smart wallet instead.
-
 ## Safety notes
 
-- Never use more than 5 USDt as the configured daily session cap.
+- The agent key's USDT daily cap is chosen from 1, 5, 10, 25, 50 or 100 USDT (100 is the hard maximum); relay fees count toward it.
 - The Registry stores rules, not assets; the Altana wallet holds the funds.
 - Pausing or deleting a pocket does not replace revoking a compromised session key.
 - Revoke an affected session immediately if its session key is compromised.
-- All registry deployment, wallet funding, session approval, registration, and payment transactions are explicit operator or user actions. CI and hosting setup do not submit them.
+- Registry deployment, wallet funding, key grants and identity registration are explicit user actions. Payouts are sent only by the scheduled agent workflow within each user's onchain key limits; build/test CI and hosting never send transactions.
 
 ## 9. Phone-only setup (no laptop needed)
 
@@ -140,4 +135,4 @@ Everything below runs from a phone browser and the repo's Actions tab.
 
 1. **Deploy the v2 registry**: after confirming `deploy/registry.bytecode` is rebuilt from the v2 contract, open the GitHub Pages deploy page (`https://<owner>.github.io/<repo>/`) in the MetaMask mobile browser, connect, switch to Celo mainnet, and tap Deploy. Copy the contract address into GitHub Actions variable `REGISTRY_ADDRESS` and Render `pocket-web` `REGISTRY_ADDRESS`.
 2. **Make the encryption key pair**: open the `keys.html` page linked from the deploy page, tap "Make key pair", and copy the private key straight into the GitHub secret `AGENT_ENC_PRIVATE_KEY`. Put the public key in the web service environment as `AGENT_ENC_PUBLIC_KEY`. The page makes no network calls; the pair is identical to `npm run keygen`.
-3. **Fund and register the agent**: send a small amount of CELO to the agent wallet, then run Actions → "Register ERC-8004 agent". The run fails clearly if the wallet has no CELO or is already registered, and its summary shows the agent ID, transaction hash, and `verifyTx` result.
+3. **Agent identity**: already registered (#10187) from the Altana wallet on the entry; see section 8. Nothing to run.

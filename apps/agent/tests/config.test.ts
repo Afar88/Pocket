@@ -4,7 +4,7 @@ import { assertAttributionTag, readAgentConfig } from "../src/config.js";
 const privateKey = "0x" + "1".repeat(64);
 const encPrivateKey = "0x" + "2".repeat(64);
 const registry = "0x1111111111111111111111111111111111111111";
-const agentAddress = "0x700E4d3Dd9379fA164AD3E0DeD8fe0731b02f2aE";
+const agentAddress = "0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048";
 
 describe("agent environment configuration", () => {
   it("passes ATTRIBUTION_TAG through unchanged", () => {

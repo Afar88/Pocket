@@ -20,7 +20,6 @@
     "test:contracts": "command -v forge >/dev/null 2>&1 && forge test || echo 'forge not installed — skipping contract tests (install Foundry to run them)'",
     "start:agent": "npm run start --workspace @pocket/agent",
     "start:web": "npm run start --workspace @pocket/web",
-    "register:agent": "npm run register --workspace @pocket/agent",
     "build:deploy": "esbuild deploy/app.js --bundle --format=esm --outfile=deploy/bundle.js && esbuild deploy/keys.js --bundle --format=esm --outfile=deploy/keys-bundle.js"
   },
   "devDependencies": {

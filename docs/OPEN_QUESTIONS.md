@@ -26,9 +26,7 @@ The shared Altana policy allows only the reactor's execute((bytes,bytes)) and ex
 
 ## 4. ERC-8004 identity owner
 
-The registration script sends register(string) from AGENT_PRIVATE_KEY; therefore the registered identity owner is the session-key EOA. The product's main account is the user's Altana smart wallet.
-
-**Decision needed:** confirm whether the ERC-8004 identity should be owned by the session-key EOA or the Altana smart wallet. If it should be the smart wallet, registration should be initiated through an owner-authorized Altana execution and the session policy reviewed for that one-off call.
+**Resolved (2026-11-30):** per Altana's guidance, the identity is owned by the Altana smart-account wallet named on the entry and registered with `registerAgentIdentity` from that wallet (#10187, `0x3308…d048`). The old EOA registration script and workflow were removed; #10132 (EOA `0x700E…f2aE`) remains only as history on older payouts.
 
 ## 5. Key ID and session reconstruction
 
