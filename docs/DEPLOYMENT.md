@@ -62,6 +62,8 @@ In the repository's **Settings → Secrets and variables → Actions**, add thes
 | Secret | Purpose |
 | --- | --- |
 | `AGENT_ENC_PRIVATE_KEY` | Private half of the agent encryption keypair |
+| `CELO_RPC` | Your private Celo node/RPC URL (it contains an API key, so keep it a secret). Optional: without it the agent falls back to the public Celo RPC. |
+| `TEXTILE_API_KEY` | Pocket's Textile partner API key for FX quotes |
 
 Add these repository Actions variables:
 
