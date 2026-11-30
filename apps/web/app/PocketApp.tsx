@@ -1581,52 +1581,7 @@ export default function PocketApp() {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally { setBusy(false); }
   }
-  async function repairSignatureCheckers() {
-    setBusy(true); setError("");
-    try {
-      await startActionProgress("Repair signature checks", [
-        "Opening passkey…", "Approving Textile checkers", "Signing Textile proof", "Saving proof to Celo"
-      ]);
-      if (!sessionMeta) throw new Error("No saved session key is available in this browser.");
-      const { registry } = requireWriteSetup();
-      advanceProgress(1);
-      const { activeWallet } = await ensureWriteWallet();
-      advanceProgress(2);
-      // The owner is a super-admin key, so the wallet accepts its ERC-1271
-      // signature from ANY caller — this proof survives Textile's verifier no
-      // matter which address calls isValidSignature. Re-signed each repair.
-      const stored = JSON.parse(sessionMeta.serializedSession) as Record<string, unknown>;
-      stored.takerProof = await signTextileProof(activeWallet);
-      const serializedSession = JSON.stringify(stored);
-      // Read the owner's pockets from the chain rather than the screen state —
-      // pockets may not have loaded yet, and an empty list would skip the
-      // approveAgent write that stores the proof onchain.
-      const ownPockets = (await listOwnPockets()).filter((p) => !p.deleted && !p.closed);
-      const calls = [
-        ...SIGNATURE_CHECKERS.map((checker) =>
-          buildSetCheckerApprovalCall({ wallet: activeWallet.address, keyHash: sessionMeta.keyHash, checker, isApproved: true })
-        ),
-        ...ownPockets.map((p) => ({
-          to: registry,
-          data: encodeFunctionData({
-            abi: POCKET_REGISTRY_ABI,
-            functionName: "approveAgent",
-            args: [p.id, activeWallet.address as Address, sessionMeta.keyId, BigInt(sessionMeta.expiry - SESSION_SKIP_GRACE_SECONDS), BigInt(sessionMeta.usdtDailyCap), p.payoutDailyCap, sessionMeta.encryptedSessionKey, serializedSession]
-          }),
-          value: 0n
-        }))
-      ];
-      await sendOwnerCalls(calls);
-      const meta = { ...sessionMeta, serializedSession };
-      window.localStorage.setItem(sessionStorageKey(activeWallet.address), JSON.stringify(meta));
-      setSessionMeta(meta);
-      setMessage("Signature checks repaired and Textile proof refreshed. The next agent run can quote again.");
-      finishProgress();
-    } catch (reason) {
-      stopProgress();
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally { setBusy(false); }
-  }
+
 
   const dateText = (timestamp: bigint) => new Date(Number(timestamp) * 1000).toLocaleString();
   const periodText = (seconds: bigint) => seconds === 0n ? "Once" : seconds === 604_800n ? "Weekly" : seconds === 2_592_000n ? "Monthly" : "Every " + (Number(seconds) / 86_400) + " days";
@@ -1636,14 +1591,6 @@ export default function PocketApp() {
   const paidReceiptFor = (p: PocketView) => payments.find((item) => item.kind === "paid" && item.pocketId === p.id.toString());
 
   const sessionIsExpired = Boolean(sessionMeta && sessionMeta.expiry <= Math.floor(Date.now() / 1000));
-  // Textile honours the owner-signed proof for ~12h; warn only inside its last hour.
-  const textileProofExpiring = useMemo(() => {
-    if (!sessionMeta?.serializedSession) return false;
-    try {
-      const proof = (JSON.parse(sessionMeta.serializedSession) as { takerProof?: { issuedAt?: number } }).takerProof;
-      return !proof?.issuedAt || Date.now() - proof.issuedAt > 10 * 60 * 60 * 1000;
-    } catch { return false; }
-  }, [sessionMeta?.serializedSession]);
 
   useEffect(() => {
     if (!message) return;
@@ -1738,7 +1685,7 @@ export default function PocketApp() {
 
         {tab === "key" && <section className="panel session-panel">
           <div className="section-heading"><div><h2>Agent key <Info text="A limited key that lets Pocket's agent pay your pockets. It can only send in your pocket currencies, let Textile swap USDT, and mark pockets paid or skipped. It can't edit your pockets, and it never spends more than your daily limit, fees included. It's locked so only the agent can open it." /></h2></div>{sessionMeta && <span className={"status-pill " + (sessionIsExpired ? "expired" : "active")}>{sessionIsExpired ? "Expired" : "Active"}</span>}</div>
-          {sessionMeta ? <div className="session-summary"><div className="limit-grid"><div className="limit-tile"><span>Daily USDT cap</span><strong className="mono">{formatUnits(BigInt(sessionMeta.usdtDailyCap), usdtDecimals)} USDT</strong></div><div className="limit-tile"><span>Session spend</span><strong className="mono">{spendMeter ? "Today: $" + formatUnits(spendMeter.used, usdtDecimals) + " of $" + formatUnits(spendMeter.cap, usdtDecimals) + " used, expires " + new Date(sessionMeta.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Spend unavailable"}</strong></div></div><div className="session-detail"><span>Expiry</span><strong>{new Date(sessionMeta.expiry * 1000).toLocaleString()}</strong></div><div className="session-detail"><span>Key ID</span><code>{shortAddress(sessionMeta.keyId)}</code></div><div className="contract-list"><span className="contract-heading">Allowed contracts</span><div className="contract-item"><span>Textile reactor + vault executor + Permit2 · execute and signature check</span><code>{shortAddress(TEXTILE_REACTOR)}</code></div><div className="contract-item"><span>Textile vault executor · fill and signature check</span><code>{shortAddress(TEXTILE_VAULT_EXECUTOR)}</code></div><div className="contract-item"><span>USDT · approve</span><code>{shortAddress(CELO_USDT)}</code></div><div className="contract-item"><span>Currencies it can pay</span><code>{(sessionMeta.payoutTokens ?? []).map((token)=>POCKET_CURRENCIES.find((c)=>c.address.toLowerCase()===token.toLowerCase())?.symbol ?? shortAddress(token)).join(", ") || "Regrant session for v2 token permissions"}</code></div><div className="contract-item"><span>PocketRegistry · markPaid / skipPocket</span><code>{config?.registryAddress ? shortAddress(config.registryAddress) : "Unavailable"}</code></div></div>{textileProofExpiring && <p className="small warn">Textile proof is expiring — tap Repair signature checks to refresh it.</p>}<p className="small">Limits are enforced by the Altana session. USDT headroom includes relay fees. Revoke the key to stop the agent.</p><button disabled={busy || !wallet || !readyForWrites} onClick={() => void repairSignatureCheckers()}>Repair signature checks</button> <button className="danger revoke-button" disabled={busy || !wallet || !readyForWrites} onClick={() => void revokeSession()}>Revoke key</button></div> : <><p className="small">Set the limits before granting the agent access. You can revoke the key later.</p><div className="row">
+          {sessionMeta ? <div className="session-summary"><div className="limit-grid"><div className="limit-tile"><span>Daily USDT cap</span><strong className="mono">{formatUnits(BigInt(sessionMeta.usdtDailyCap), usdtDecimals)} USDT</strong></div><div className="limit-tile"><span>Session spend</span><strong className="mono">{spendMeter ? "Today: $" + formatUnits(spendMeter.used, usdtDecimals) + " of $" + formatUnits(spendMeter.cap, usdtDecimals) + " used, expires " + new Date(sessionMeta.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Spend unavailable"}</strong></div></div><div className="session-detail"><span>Expiry</span><strong>{new Date(sessionMeta.expiry * 1000).toLocaleString()}</strong></div><div className="session-detail"><span>Key ID</span><code>{shortAddress(sessionMeta.keyId)}</code></div><div className="contract-list"><span className="contract-heading">Allowed contracts</span><div className="contract-item"><span>Textile reactor + vault executor + Permit2 · execute and signature check</span><code>{shortAddress(TEXTILE_REACTOR)}</code></div><div className="contract-item"><span>Textile vault executor · fill and signature check</span><code>{shortAddress(TEXTILE_VAULT_EXECUTOR)}</code></div><div className="contract-item"><span>USDT · approve</span><code>{shortAddress(CELO_USDT)}</code></div><div className="contract-item"><span>Currencies it can pay</span><code>{(sessionMeta.payoutTokens ?? []).map((token)=>POCKET_CURRENCIES.find((c)=>c.address.toLowerCase()===token.toLowerCase())?.symbol ?? shortAddress(token)).join(", ") || "Regrant session for v2 token permissions"}</code></div><div className="contract-item"><span>PocketRegistry · markPaid / skipPocket</span><code>{config?.registryAddress ? shortAddress(config.registryAddress) : "Unavailable"}</code></div></div><p className="small">Limits are enforced by the Altana session. USDT headroom includes relay fees. Textile quotes use Pocket's partner key, so there is nothing to refresh. Revoke the key to stop the agent.</p><button className="danger revoke-button" disabled={busy || !wallet || !readyForWrites} onClick={() => void revokeSession()}>Revoke key</button></div> : <><p className="small">Set the limits before granting the agent access. You can revoke the key later.</p><div className="row">
             <div><label>USDT the agent can spend per day <Info text="One limit shared by all pockets on this key." /></label><select value={usdtCap} onChange={(e) => setUsdtCap(e.target.value)}>{USDT_DAILY_CAP_CHOICES.map((choice) => <option key={choice} value={choice}>{choice} USDT</option>)}</select></div>
           </div>
           <label>Key expires in <Info text="Each new key costs an Altana fee in CELO, so a longer key means fewer fees." /></label>
