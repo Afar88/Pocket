@@ -217,3 +217,5 @@ button.danger { background: #7d2936; border: 1px solid #b4404c; box-shadow: none
 .sheet { width: min(560px, 100%); margin: 0; border-radius: 18px 18px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); max-height: 85vh; overflow: auto; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
 .receive-address code { word-break: break-all; font-size: .95rem; }
+
+.copy-chip { padding: 4px 10px; font-size: .8rem; margin-left: 6px; }
