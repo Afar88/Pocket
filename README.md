@@ -33,6 +33,25 @@ People abroad want to send money home on a schedule without handing custody to a
 3. Create a pocket: recipient, USDT amount, payout currency, schedule.
 4. The agent pays on schedule; receipts verify themselves onchain. Repair or revoke the key anytime from the same page.
 
+### How much to fund (learned from real wallets)
+
+Altana charges every action a relay fee, and it checks that the wallet can cover its **worst-case quote**, not just the fee it ends up charging. Two test wallets hit this, so fund with headroom:
+
+| Step | Charged (typical) | Must be in the wallet first |
+| --- | --- | --- |
+| First action (activates the passkey wallet) | a few cents of USDT | some USDT; until then the app shows "Not active yet" |
+| Grant a brand-new agent key | ~8.8 CELO keystore fee (10% upfront, refunded) | ~9 CELO plus USDT for the relay fee |
+| Give agent access to a pocket | ~0.09 USDT | **~0.20 USDT** (the quote ceiling; 0.346 USDT was refused on a busy day, 0.354 passed) |
+| Create, edit, pause or delete a pocket | ~0.005 USDT | ~0.02 USDT |
+| Each payout | pocket amount + ~0.01–0.02 USDT fee | pocket amount **+ 0.02 USDT** (the agent skips with `insufficient_usdt` below this) |
+| Send / sweep (Home → Send) | under 0.01 | the app's *Max* leaves the fee for you |
+
+Rules of thumb:
+- Keep at least **0.5 USDT** above your pocket amounts so access grants and edits never stall.
+- The agent key's **daily USDT cap** limits the total paid per day (relay fees count too). Two payouts that add up past the cap on one day: the second waits for the next day.
+- If USDT runs short, owner actions fall back to paying the fee in CELO.
+- Never send funds to a wallet that still says "Not active yet" (see the passkey recovery note below and [altana-sdk#174](https://github.com/altananetwork/altana-sdk/issues/174)).
+
 ## Screenshots
 
 | Home (signed out) | Verified receipt (real mainnet payment) |
