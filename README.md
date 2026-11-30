@@ -42,7 +42,7 @@ Altana charges every action a relay fee, and it checks that the wallet can cover
 | --- | --- | --- |
 | First action (activates the passkey wallet: registers its passkey key in Altana's KeyStore) | **~8.5–9.1 CELO** keystore fee | until then the app shows "Not active yet" |
 | Grant a brand-new agent key | another **~8.5–9 CELO** keystore fee | ~9 CELO plus USDT for the relay fee |
-| Give agent access to a pocket | ~0.09 USDT | **~0.20 USDT** (the quote ceiling; 0.346 USDT was refused on a busy day, 0.354 passed) |
+| Give agent access to a pocket | ~0.09–0.11 USDT (non-USDT pockets also re-approve Textile checkers) | **~0.25 USDT** (the quote ceiling; 0.346 USDT was refused on a busy day, 0.354 passed) |
 | Create, edit, pause or delete a pocket | ~0.005 USDT | ~0.02 USDT |
 | Each payout | pocket amount + ~0.01–0.02 USDT fee | pocket amount **+ 0.02 USDT** (the agent skips with `insufficient_usdt` below this) |
 | Send / sweep (Home → Send) | under 0.01 | the app's *Max* leaves the fee for you |
