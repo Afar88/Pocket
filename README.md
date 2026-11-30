@@ -32,6 +32,7 @@ People abroad want to send money home on a schedule without handing custody to a
 2. Fund it with USDT and tap **Grant agent key** (chooses caps, allowlist, expiry — one-time ~8.5 CELO key registration).
 3. Create a pocket: recipient, USDT amount, payout currency, schedule.
 4. The agent pays on schedule; receipts verify themselves onchain. Repair or revoke the key anytime from the same page.
+5. **Refresh the Textile signature every 12 hours.** Textile only accepts the owner-signed quote proof (TakerControl) for about 12 hours. Before a payout is due, open **Agent key** and tap **Repair signature checks** (passkey prompt, small USDT fee) to sign a fresh one. The app warns in the proof's last hour ("Textile proof is expiring"). If it lapses, the agent can't get a Textile quote and the pocket waits until you refresh. A Textile partner API key removes this step entirely, which is on the roadmap.
 
 ### How much to fund (learned from real wallets)
 
