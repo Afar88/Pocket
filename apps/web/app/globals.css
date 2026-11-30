@@ -221,3 +221,5 @@ button.danger { background: #7d2936; border: 1px solid #b4404c; box-shadow: none
 .copy-chip { padding: 4px 10px; font-size: .8rem; margin-left: 6px; }
 
 .identity-row { margin-top: 12px; display: grid; gap: 6px; }
+
+.last-paid { margin: 6px 0 10px; font-size: .9rem; color: var(--muted, #9aa3b8); } .last-paid .tick { color: #3ddc84; font-weight: 700; }
