@@ -39,17 +39,19 @@ Altana charges every action a relay fee, and it checks that the wallet can cover
 
 | Step | Charged (typical) | Must be in the wallet first |
 | --- | --- | --- |
-| First action (activates the passkey wallet) | a few cents of USDT | some USDT; until then the app shows "Not active yet" |
-| Grant a brand-new agent key | ~8.8 CELO keystore fee (10% upfront, refunded) | ~9 CELO plus USDT for the relay fee |
+| First action (activates the passkey wallet: registers its passkey key in Altana's KeyStore) | **~8.5–9.1 CELO** keystore fee | until then the app shows "Not active yet" |
+| Grant a brand-new agent key | another **~8.5–9 CELO** keystore fee | ~9 CELO plus USDT for the relay fee |
 | Give agent access to a pocket | ~0.09 USDT | **~0.20 USDT** (the quote ceiling; 0.346 USDT was refused on a busy day, 0.354 passed) |
 | Create, edit, pause or delete a pocket | ~0.005 USDT | ~0.02 USDT |
 | Each payout | pocket amount + ~0.01–0.02 USDT fee | pocket amount **+ 0.02 USDT** (the agent skips with `insufficient_usdt` below this) |
 | Send / sweep (Home → Send) | under 0.01 | the app's *Max* leaves the fee for you |
 
+**Setup total: plan on about 18 CELO, and fund about 21 CELO for headroom.** Both real wallets paid two keystore fees within minutes of each other: 9.11 + 8.67 CELO (0x631b…F165) and 8.76 + 8.52 CELO (0x3308…d048). Re-granting a key later costs one more (8.54 CELO).
+
 Rules of thumb:
 - Keep at least **0.5 USDT** above your pocket amounts so access grants and edits never stall.
 - The agent key's **daily USDT cap** limits the total paid per day (relay fees count too). Two payouts that add up past the cap on one day: the second waits for the next day.
-- **Which currency pays fees:** CELO only once, for the keystore fee when you grant a brand-new agent key. After that every fee is in USDT: pocket edits, giving access and each payout.
+- **Which currency pays fees:** CELO only for keystore registrations (wallet activation and each brand-new agent key). After that every fee is in USDT: pocket edits, giving access and each payout.
 - If USDT runs short, your own (owner) actions fall back to paying the fee in CELO. The agent's payouts have no CELO fallback, so they always need USDT.
 - Never send funds to a wallet that still says "Not active yet" (a passkey wallet can't be recovered before its first transaction; see [altana-sdk#174](https://github.com/altananetwork/altana-sdk/issues/174)).
 
