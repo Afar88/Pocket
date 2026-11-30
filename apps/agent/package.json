@@ -6,7 +6,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "register": "node dist/register-erc8004.js",
     "test": "vitest run",
     "keygen": "tsx src/keygen.ts"
   },

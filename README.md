@@ -169,7 +169,7 @@ The agent records at most one skip event for a due period. A skip does not advan
 
 - `contracts/` — PocketRegistry and Foundry tests
 - `packages/core/` — Celo addresses, currency list, ABIs, and session permissions
-- `apps/agent/` — Textile RFQ client, Altana session runner, and ERC-8004 registration
+- `apps/agent/` — Textile RFQ client and Altana session runner
 - `apps/web/` — passkey wallet, pocket controls, activity, and receiver receipts
 - `deploy/` — phone-friendly registry deployment page and compiled creation bytecode
 - `docs/` — deployment guide and integration notes
@@ -186,8 +186,8 @@ Agent tests mock Textile quotes, Altana sessions, and transaction execution. The
 ## Mainnet safeguards
 
 - Celo mainnet only (chain ID 42220).
-- The session's USDT daily cap defaults to a maximum of 5 USDT; relay fees consume session allowance too.
+- The agent key's USDT daily cap is picked from 1, 5, 10, 25, 50 or 100 USDT (100 is the hard maximum); relay fees count toward it.
 - The session call allowlist only permits transfer on the selected payout tokens, USDT approve to Textile when conversion is needed, and PocketRegistry mark/skip methods.
 - The Textile swap must go to one of two documented Celo contracts with its own selectors: the reactor (`execute`, `executeBatch`) or, for Operator Vault fills, the VaultOrderExecutor `0x01b006d5c687bde182aa36F542f1f014144742e2` (`fill`). The exact USDT approval goes to whichever of the two the swap calls. Quote expiry is checked again before execution and the one permitted 502 retry uses a fresh nonce/signature.
-- Never commit signing keys, session private keys, or environment secrets. Do not deploy or pay from CI.
+- Never commit signing keys, session private keys, or environment secrets. Only the scheduled agent workflow sends payouts, within each user's onchain key limits; build/test CI never deploys or pays.
 - Scheduled checks run about every 15 minutes. A late run still considers overdue pockets due.

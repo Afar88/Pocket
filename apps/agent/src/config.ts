@@ -24,7 +24,7 @@ export function readSignerConfig(env: NodeJS.ProcessEnv = process.env): SignerCo
 }
 
 export type AgentConfig = {
-  /** Public address of the agent identity wallet (ERC-8004 owner). The payment loop never needs its private key. */
+  /** Public address of the Altana smart-account wallet that owns Pocket's ERC-8004 identity (#10187). No private key is needed. */
   agentAddress: Address;
   encPrivateKey: Hex;
   rpcUrl: string;
@@ -51,7 +51,7 @@ function readAgentAddress(env: NodeJS.ProcessEnv): Address {
     }
     return privateKeyToAccount(privateKey as Hex).address;
   }
-  throw new Error("AGENT_ADDRESS is required (the agent identity wallet's public address).");
+  throw new Error("AGENT_ADDRESS is required (the Altana wallet that owns Pocket's ERC-8004 identity).");
 }
 
 export function readAgentConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
