@@ -1,0 +1,60 @@
+name: Revoke proof
+
+# Run by hand after a session key is revoked in the app. The agent loads the
+# revoked key, tries a payout with it, and records the refusal. Read-only: it
+# never signs or sends a transaction, so it cannot move funds or spend gas.
+on:
+  workflow_dispatch:
+    inputs:
+      pocket_id:
+        description: "Pocket whose stored session key to try (a closed pocket keeps its key)"
+        required: true
+      source_block:
+        description: "Optional: read the pocket as it was at this block (for a pocket whose key was cleared)"
+        required: false
+        default: ""
+      revoke_tx:
+        description: "Optional: the revoke transaction hash, checked against this key"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      AGENT_ENC_PRIVATE_KEY: ${{ secrets.AGENT_ENC_PRIVATE_KEY }}
+      ATTRIBUTION_TAG: ${{ vars.ATTRIBUTION_TAG }}
+      REGISTRY_ADDRESS: ${{ vars.REGISTRY_ADDRESS }}
+      CELO_RPC: ${{ secrets.CELO_RPC }}
+      POCKET_ID: ${{ inputs.pocket_id }}
+      SOURCE_BLOCK: ${{ inputs.source_block }}
+      REVOKE_TX: ${{ inputs.revoke_tx }}
+      PROOF_OUT: revoke-proof.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install npm workspaces
+        run: npm install
+
+      - name: Build core and agent
+        run: npm run build:core && npm run build:agent
+
+      - name: Try a payout with the revoked key
+        run: node apps/agent/dist/prove-revoke.js
+
+      - name: Keep the proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: revoke-proof-pocket-${{ inputs.pocket_id }}
+          path: revoke-proof.json
+          if-no-files-found: ignore
+          retention-days: 90
