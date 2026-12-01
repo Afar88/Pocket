@@ -1,0 +1,42 @@
+{
+  "wallet": "0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048",
+  "pocketId": "1",
+  "sessionKeyId": "0x27f5780684ad9622b136faef2328fc022750908f1d093a8736923716be15a1d4",
+  "accountKeyHash": "0x15069eb511dd038f1a8aa17b137a5442b23a9053f4c070a8ef638960f637041b",
+  "checkedAtBlock": "84243683",
+  "checkedAt": "2026-12-01T17:00:41.000Z",
+  "keystoreIsValidKey": false,
+  "accountHoldsKey": false,
+  "revoke": {
+    "transaction": "0x7243b9e27a91e54e6febdab2ba6d2460faff5582f7c310f3e016d208391932f0",
+    "blockNumber": "84066088",
+    "keystoreKeyRevoked": true,
+    "accountKeyRevoked": true,
+    "url": "https://celoscan.io/tx/0x7243b9e27a91e54e6febdab2ba6d2460faff5582f7c310f3e016d208391932f0",
+    "keyLiveBlockBefore": {
+      "keystoreIsValidKey": true,
+      "accountHoldsKey": true
+    }
+  },
+  "transactionsSent": 0,
+  "fundsMoved": "0",
+  "verdict": "REFUSED",
+  "attempted": {
+    "description": "Pay 0.4 USDT from 0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048 to 0xbbe38911dfE6a435B9821c3B955A27f6EE32206A and mark pocket 1 paid, signed by the revoked session key",
+    "calls": [
+      {
+        "to": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+        "selector": "0xa9059cbb"
+      },
+      {
+        "to": "0xB46f314B52511224bC1efD48636e1428B1585766",
+        "selector": "0x35bb3975"
+      }
+    ]
+  },
+  "relay": {
+    "refused": true,
+    "answer": "Key hash 0x15069eb511dd038f1a8aa17b137a5442b23a9053f4c070a8ef638960f637041b is unknown. Try again; the debug log has the whole failure."
+  },
+  "summary": "REFUSED: the agent tried to pay pocket 1 with session key 0x27f5780684ad9622b136faef2328fc022750908f1d093a8736923716be15a1d4 and was refused at block 84243683. The Altana KeyStore says the key is not valid, the wallet 0x3308329dc148d7bA1c49cAfF58FDf81DBdFcd048 no longer holds it, and the Altana relay refused to prepare the payout. No transaction was sent and no funds moved."
+}
