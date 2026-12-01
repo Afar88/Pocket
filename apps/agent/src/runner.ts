@@ -133,7 +133,9 @@ export async function runDuePockets(deps: RunnerDeps, attributionTag: string): P
         continue;
       }
       if (!(await deps.isSessionValid(pocket))) {
-        deps.logger.error("Pocket " + pocket.id.toString() + " session is revoked or invalid; no payment attempted.");
+        deps.logger.error("REFUSED: pocket " + pocket.id.toString() + " was not paid. Its session key " + pocket.sessionKeyId + " on wallet " + pocket.agent + " is revoked or invalid onchain (Altana Keystore). No transaction was sent.", {
+          pocketId: pocket.id.toString(), reason: "session_revoked", sessionKeyId: pocket.sessionKeyId, wallet: pocket.agent
+        });
         continue;
       }
 

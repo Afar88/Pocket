@@ -45,6 +45,19 @@ function deps(overrides: Partial<RunnerDeps> = {}): RunnerDeps {
 }
 
 describe("Pocket v2 agent runner", () => {
+  it("refuses a pocket whose session key was revoked, sending nothing", async () => {
+    const execute = vi.fn(async () => ({ status: "CONFIRMED" as const, transactionHash: hash }));
+    const getQuote = vi.fn(async () => quote());
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    await runDuePockets(deps({ isSessionValid: async () => false, execute, getQuote, logger }), "celo_pocket");
+    expect(execute).not.toHaveBeenCalled();
+    expect(getQuote).not.toHaveBeenCalled();
+    const [message, data] = logger.error.mock.calls[0] as [string, Record<string, unknown>];
+    expect(message).toMatch(/^REFUSED: pocket 1 was not paid/);
+    expect(message).toContain("No transaction was sent");
+    expect(data).toMatchObject({ reason: "session_revoked", sessionKeyId: "0x" + "b".repeat(64) });
+  });
+
   it("pays through the Textile vault executor, approving the executor not the reactor", async () => {
     const fillSelector = keccak256(toHex("fill((bytes,bytes))")).slice(0, 10);
     const vaultQuote = quote({ swap: { to: TEXTILE_VAULT_EXECUTOR, data: (fillSelector + "00") as Hex, value: "0", chainId: 42220 } });

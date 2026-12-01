@@ -38,16 +38,15 @@ export function createAltana(config: AgentConfig) {
 }
 
 /**
- * Rebuilds the owner's granted session for one pocket. The session private key
- * is stored on PocketRegistry sealed to the agent's X25519 key; the public
- * serializeSession half sits next to it. A revoke, a wrong ciphertext, or a
- * storage mismatch throws, and the runner skips just this pocket.
+ * Unseals and rebuilds the owner's granted session for one pocket, without
+ * asking the chain whether the key is still live. The session private key is
+ * stored on PocketRegistry sealed to the agent's X25519 key; the public
+ * serializeSession half sits next to it. A wrong ciphertext or a storage
+ * mismatch throws. Payments must go through createPocketSession instead; this
+ * half exists on its own so the revoke proof can load a key it expects the
+ * chain to refuse.
  */
-export async function createPocketSession(
-  config: AgentConfig,
-  publicClient: unknown,
-  pocket: PocketRecord
-): Promise<AgentSession> {
+export function openPocketSession(config: Pick<AgentConfig, "encPrivateKey">, pocket: PocketRecord): AgentSession {
   if (pocket.encryptedSessionKey === "0x" || !pocket.serializedSession) {
     throw new Error("Pocket has no stored session material; grant a session first.");
   }
@@ -67,6 +66,21 @@ export async function createPocketSession(
   if (derivedKeyId.toLowerCase() !== pocket.sessionKeyId.toLowerCase()) {
     throw new Error("Stored session key does not match the session key approved for this pocket.");
   }
+  session.walletAddress = getAddress(pocket.agent);
+  return session;
+}
+
+/**
+ * Rebuilds the owner's granted session for one pocket and checks it is still
+ * live. A revoke, an expiry, a wrong ciphertext, or a storage mismatch throws,
+ * and the runner skips just this pocket.
+ */
+export async function createPocketSession(
+  config: AgentConfig,
+  publicClient: unknown,
+  pocket: PocketRecord
+): Promise<AgentSession> {
+  const session = openPocketSession(config, pocket);
   if (session.expiry <= Math.floor(Date.now() / 1000)) {
     throw new Error("Altana session expiry has passed.");
   }
@@ -86,8 +100,6 @@ export async function createPocketSession(
     args: [pocket.agent, pocket.sessionKeyId]
   });
   if (!valid) throw new Error("Altana Keystore says this session is revoked or invalid.");
-
-  session.walletAddress = getAddress(pocket.agent);
   return session;
 }
 
