@@ -17,6 +17,7 @@
     "build:web": "npm run build --workspace @pocket/web",
     "test": "npm run test:agent && npm run test:contracts",
     "test:agent": "npm run test --workspace @pocket/agent",
+    "pretest:agent": "npm run build:core",
     "test:contracts": "command -v forge >/dev/null 2>&1 && forge test || echo 'forge not installed — skipping contract tests (install Foundry to run them)'",
     "start:agent": "npm run start --workspace @pocket/agent",
     "start:web": "npm run start --workspace @pocket/web",

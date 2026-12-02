@@ -180,9 +180,9 @@ The agent records at most one skip event for a due period. A skip does not advan
 ## Build and tests
 
     npm install
-    npm run build
-    npm run test:agent
-    forge test
+    npm test
+
+`npm test` works straight after `npm install`, offline and with no secrets: it builds the shared `@pocket/core` package first, runs the agent tests, then runs the contract tests if Foundry (`forge`) is installed and skips them if not. `npm run build` builds everything (core, agent, web app).
 
 Agent tests mock Textile quotes, Altana sessions, and transaction execution. These commands must not send Celo transactions.
 
