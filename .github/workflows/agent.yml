@@ -33,9 +33,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          # Reuse downloaded packages between runs so a run barely touches the npm registry.
+          cache: npm
 
+      # npm ci installs exactly what package-lock.json lists. If the registry connection
+      # drops (as on 2026-12-03 07:15 WAT, ECONNRESET), npm retries each download and the
+      # whole step tries up to 3 times before the run fails.
       - name: Install npm workspaces
-        run: npm install
+        env:
+          npm_config_fetch_retries: "5"
+          npm_config_fetch_retry_mintimeout: "10000"
+          npm_config_fetch_retry_maxtimeout: "60000"
+        run: |
+          for attempt in 1 2 3; do
+            npm ci --no-audit --no-fund && exit 0
+            echo "npm ci failed (attempt $attempt of 3); retrying in 20 seconds"
+            sleep 20
+          done
+          exit 1
 
       - name: Build core and agent
         run: npm run build:core && npm run build:agent
