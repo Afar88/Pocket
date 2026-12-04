@@ -27,7 +27,6 @@
     "esbuild": "^0.28.2"
   },
   "overrides": {
-    "postcss": "^8.5.34",
-    "tinypool": "^2.2.0"
+    "postcss": "^8.5.34"
   }
 }
