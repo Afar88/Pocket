@@ -25,5 +25,8 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "postcss": "^8.5.34"
   }
 }

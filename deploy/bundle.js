@@ -971,7 +971,7 @@ var init_size = __esm({
 var version2;
 var init_version2 = __esm({
   "node_modules/viem/_esm/errors/version.js"() {
-    version2 = "2.58.6";
+    version2 = "2.58.10";
   }
 });
 
@@ -2186,7 +2186,7 @@ function normalizeSignature(signature) {
   }
   if (!valid)
     throw new BaseError2("Unable to normalize signature.");
-  return result;
+  return result.replace(/[(,]u?int(?=[),[])/g, "$&256");
 }
 var init_normalizeSignature = __esm({
   "node_modules/viem/_esm/utils/hash/normalizeSignature.js"() {
@@ -2693,9 +2693,9 @@ var init_toFunctionSelector = __esm({
 
 // node_modules/viem/_esm/utils/abi/getAbiItem.js
 function getAbiItem(parameters) {
-  const { abi: abi2, args = [], name } = parameters;
+  const { abi, args = [], name } = parameters;
   const isSelector = isHex(name, { strict: false });
-  const abiItems = abi2.filter((abiItem) => {
+  const abiItems = abi.filter((abiItem) => {
     if (isSelector) {
       if (abiItem.type === "function")
         return toFunctionSelector(abiItem) === name;
@@ -2852,10 +2852,10 @@ var init_getAbiItem = __esm({
 
 // node_modules/viem/_esm/utils/abi/encodeEventTopics.js
 function encodeEventTopics(parameters) {
-  const { abi: abi2, eventName, args } = parameters;
-  let abiItem = abi2[0];
+  const { abi, eventName, args } = parameters;
+  let abiItem = abi[0];
   if (eventName) {
-    const item = getAbiItem({ abi: abi2, name: eventName });
+    const item = getAbiItem({ abi, name: eventName });
     if (!item)
       throw new AbiEventNotFoundError(eventName, { docsPath });
     abiItem = item;
@@ -2921,12 +2921,12 @@ var init_createFilterRequestScope = __esm({
 
 // node_modules/viem/_esm/actions/public/createContractEventFilter.js
 async function createContractEventFilter(client, parameters) {
-  const { address, abi: abi2, args, eventName, fromBlock, strict, toBlock } = parameters;
+  const { address, abi, args, eventName, fromBlock, strict, toBlock } = parameters;
   const getRequest = createFilterRequestScope(client, {
     method: "eth_newFilter"
   });
   const topics = eventName ? encodeEventTopics({
-    abi: abi2,
+    abi,
     args,
     eventName
   }) : void 0;
@@ -2942,7 +2942,7 @@ async function createContractEventFilter(client, parameters) {
     ]
   });
   return {
-    abi: abi2,
+    abi,
     args,
     eventName,
     id,
@@ -2972,11 +2972,11 @@ var init_parseAccount = __esm({
 
 // node_modules/viem/_esm/utils/abi/prepareEncodeFunctionData.js
 function prepareEncodeFunctionData(parameters) {
-  const { abi: abi2, args, functionName } = parameters;
-  let abiItem = abi2[0];
+  const { abi, args, functionName } = parameters;
+  let abiItem = abi[0];
   if (functionName) {
     const item = getAbiItem({
-      abi: abi2,
+      abi,
       args,
       name: functionName
     });
@@ -3013,12 +3013,12 @@ var init_prepareEncodeFunctionData = __esm({
 // node_modules/viem/_esm/utils/abi/encodeFunctionData.js
 function encodeFunctionData(parameters) {
   const { args } = parameters;
-  const { abi: abi2, functionName } = (() => {
+  const { abi, functionName } = (() => {
     if (parameters.abi.length === 1 && parameters.functionName?.startsWith("0x"))
       return parameters;
     return prepareEncodeFunctionData(parameters);
   })();
-  const abiItem = abi2[0];
+  const abiItem = abi[0];
   const signature = functionName;
   if (!("inputs" in abiItem && abiItem.inputs))
     return signature;
@@ -3603,11 +3603,11 @@ var init_decodeAbiParameters = __esm({
 
 // node_modules/viem/_esm/utils/abi/decodeErrorResult.js
 function decodeErrorResult(parameters) {
-  const { abi: abi2, data, cause } = parameters;
+  const { abi, data, cause } = parameters;
   const signature = slice(data, 0, 4);
   if (signature === "0x")
     throw new AbiDecodingZeroDataError({ cause });
-  const abi_ = [...abi2 || [], solidityError, solidityPanic];
+  const abi_ = [...abi || [], solidityError, solidityPanic];
   const abiItem = abi_.find((x) => x.type === "error" && signature === toFunctionSelector(formatAbiItem2(x)));
   if (!abiItem)
     throw new AbiErrorSignatureNotFoundError(signature, {
@@ -3782,7 +3782,7 @@ function prettyPrint(args) {
   const maxLength = entries.reduce((acc, [key]) => Math.max(acc, key.length), 0);
   return entries.map(([key, value]) => `  ${`${key}:`.padEnd(maxLength + 1)}  ${value}`).join("\n");
 }
-var FeePayerNonceMismatchError, InvalidLegacyVError, InvalidYParityError, InvalidSerializableTransactionError, InvalidStorageKeySizeError, TransactionExecutionError, TransactionNotFoundError, TransactionReceiptNotFoundError, TransactionReceiptRevertedError, WaitForTransactionReceiptTimeoutError;
+var FeePayerNonceMismatchError, InvalidLegacyVError, InvalidYParityError, InvalidSValueError, InvalidSerializableTransactionError, InvalidStorageKeySizeError, TransactionExecutionError, TransactionNotFoundError, TransactionReceiptNotFoundError, TransactionReceiptRevertedError, WaitForTransactionReceiptTimeoutError;
 var init_transaction = __esm({
   "node_modules/viem/_esm/errors/transaction.js"() {
     init_formatEther();
@@ -3811,6 +3811,11 @@ var init_transaction = __esm({
         super(`Invalid \`yParity\` value "${yParity}". Expected 0 or 1.`, {
           name: "InvalidYParityError"
         });
+      }
+    };
+    InvalidSValueError = class extends BaseError2 {
+      constructor({ s }) {
+        super(`Invalid \`s\` value "${s}". Expected a value of at most secp256k1n / 2.`, { name: "InvalidSValueError" });
       }
     };
     InvalidSerializableTransactionError = class extends BaseError2 {
@@ -4003,8 +4008,8 @@ ${prettyStateOverride(stateOverride)}`;
       formattedArgs;
       functionName;
       sender;
-      constructor(cause, { abi: abi2, args, contractAddress, docsPath: docsPath8, functionName, sender }) {
-        const abiItem = getAbiItem({ abi: abi2, args, name: functionName });
+      constructor(cause, { abi, args, contractAddress, docsPath: docsPath8, functionName, sender }) {
+        const abiItem = getAbiItem({ abi, args, name: functionName });
         const formattedArgs = abiItem ? formatAbiItemWithArgs({
           abiItem,
           args,
@@ -4028,7 +4033,7 @@ ${prettyStateOverride(stateOverride)}`;
           ].filter(Boolean),
           name: "ContractFunctionExecutionError"
         });
-        this.abi = abi2;
+        this.abi = abi;
         this.args = args;
         this.cause = cause;
         this.contractAddress = contractAddress;
@@ -4041,14 +4046,14 @@ ${prettyStateOverride(stateOverride)}`;
       raw;
       reason;
       signature;
-      constructor({ abi: abi2, data, functionName, message, cause: error }) {
+      constructor({ abi, data, functionName, message, cause: error }) {
         let cause;
         let decodedData;
         let metaMessages;
         let reason;
         if (data && data !== "0x") {
           try {
-            decodedData = decodeErrorResult({ abi: abi2, data, cause: error });
+            decodedData = decodeErrorResult({ abi, data, cause: error });
             const { abiItem, errorName, args: errorArgs } = decodedData;
             if (errorName === "Error") {
               reason = errorArgs[0];
@@ -4520,7 +4525,7 @@ var init_rpc = __esm({
 });
 
 // node_modules/viem/_esm/utils/errors/getContractError.js
-function getContractError(err, { abi: abi2, address, args, docsPath: docsPath8, functionName, sender }) {
+function getContractError(err, { abi, address, args, docsPath: docsPath8, functionName, sender }) {
   const error = err instanceof RawContractError ? err : err instanceof BaseError2 ? err.walk((err2) => typeof err2 === "object" && err2 !== null && "data" in err2) || err.walk() : {};
   const { code, data, details, message, shortMessage } = error;
   const cause = (() => {
@@ -4528,7 +4533,7 @@ function getContractError(err, { abi: abi2, address, args, docsPath: docsPath8, 
       return new ContractFunctionZeroDataError({ functionName, cause: err });
     if ([EXECUTION_REVERTED_ERROR_CODE, InternalRpcError.code].includes(code) && (data || details || message || shortMessage) || code === InvalidInputRpcError.code && details === "execution reverted" && data) {
       return new ContractFunctionRevertedError({
-        abi: abi2,
+        abi,
         data: typeof data === "object" ? data.data : data,
         functionName,
         message: error instanceof RpcRequestError ? details : shortMessage ?? message,
@@ -4538,7 +4543,7 @@ function getContractError(err, { abi: abi2, address, args, docsPath: docsPath8, 
     return err;
   })();
   return new ContractFunctionExecutionError(cause, {
-    abi: abi2,
+    abi,
     args,
     contractAddress: address,
     docsPath: docsPath8,
@@ -7300,16 +7305,30 @@ async function recoverAuthorizationAddress(parameters) {
   const signature = parameters.signature ?? authorization;
   if (typeof signature === "object" && typeof signature.yParity === "number" && signature.yParity !== 0 && signature.yParity !== 1)
     throw new InvalidYParityError({ yParity: BigInt(signature.yParity) });
-  return recoverAddress({
+  const address = await recoverAddress({
     hash: hashAuthorization(authorization),
     signature
   });
+  const s = (() => {
+    if (typeof signature === "object" && "s" in signature)
+      return hexToBigInt(signature.s);
+    const signatureHex = isHex(signature) ? signature : toHex(signature);
+    return hexToBigInt(`0x${signatureHex.slice(66, 130)}`);
+  })();
+  if (s > secp256k1HalfN)
+    throw new InvalidSValueError({ s });
+  return address;
 }
+var secp256k1HalfN;
 var init_recoverAuthorizationAddress = __esm({
   "node_modules/viem/_esm/utils/authorization/recoverAuthorizationAddress.js"() {
     init_transaction();
+    init_isHex();
+    init_fromHex();
+    init_toHex();
     init_recoverAddress();
     init_hashAuthorization();
+    secp256k1HalfN = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
   }
 });
 
@@ -8019,6 +8038,7 @@ function formatBlock(block2, _) {
     nonce: block2.nonce ? block2.nonce : null,
     number: block2.number ? BigInt(block2.number) : null,
     size: block2.size ? BigInt(block2.size) : void 0,
+    ...block2.slotNumber && { slotNumber: BigInt(block2.slotNumber) },
     timestamp: block2.timestamp ? BigInt(block2.timestamp) : void 0,
     transactions,
     totalDifficulty: block2.totalDifficulty ? BigInt(block2.totalDifficulty) : null
@@ -9094,9 +9114,9 @@ var init_estimateGas2 = __esm({
 
 // node_modules/viem/_esm/actions/public/estimateContractGas.js
 async function estimateContractGas(client, parameters) {
-  const { abi: abi2, address, args, functionName, dataSuffix = typeof client.dataSuffix === "string" ? client.dataSuffix : client.dataSuffix?.value, ...request } = parameters;
+  const { abi, address, args, functionName, dataSuffix = typeof client.dataSuffix === "string" ? client.dataSuffix : client.dataSuffix?.value, ...request } = parameters;
   const data = encodeFunctionData({
-    abi: abi2,
+    abi,
     args,
     functionName
   });
@@ -9113,7 +9133,7 @@ async function estimateContractGas(client, parameters) {
   } catch (error) {
     const account2 = request.account ? parseAccount(request.account) : void 0;
     throw getContractError(error, {
-      abi: abi2,
+      abi,
       address,
       args,
       docsPath: "/docs/contract/estimateContractGas",
@@ -9172,9 +9192,9 @@ var init_log2 = __esm({
 
 // node_modules/viem/_esm/utils/abi/decodeEventLog.js
 function decodeEventLog(parameters) {
-  const { abi: abi2, data, eventName, strict: strict_, topics } = parameters;
+  const { abi, data, eventName, strict: strict_, topics } = parameters;
   const strict = strict_ ?? true;
-  const events = abi2.filter((item) => item.type === "event" && "name" in item);
+  const events = abi.filter((item) => item.type === "event" && "name" in item);
   const signature = topics[0];
   const bySelector = signature ? events.find((item) => !item.anonymous && signature === toEventSelector(formatAbiItem2(item))) : void 0;
   const candidates = bySelector ? [bySelector] : anonymousCandidates(events, topics.length, eventName);
@@ -9364,7 +9384,7 @@ var init_decodeEventLog = __esm({
 
 // node_modules/viem/_esm/utils/abi/parseEventLogs.js
 function parseEventLogs(parameters) {
-  const { abi: abi2, args, logs, strict = true } = parameters;
+  const { abi, args, logs, strict = true } = parameters;
   const eventName = (() => {
     if (!parameters.eventName)
       return void 0;
@@ -9374,7 +9394,7 @@ function parseEventLogs(parameters) {
   })();
   const plans = [];
   const bySelector = /* @__PURE__ */ new Map();
-  for (const abiItem of abi2) {
+  for (const abiItem of abi) {
     if (abiItem.type !== "event")
       continue;
     const topic = toEventSelector(abiItem);
@@ -9676,9 +9696,9 @@ var init_getLogs = __esm({
 
 // node_modules/viem/_esm/actions/public/getContractEvents.js
 async function getContractEvents(client, parameters) {
-  const { abi: abi2, address, args, blockHash, eventName, fromBlock, toBlock, strict } = parameters;
-  const event = eventName ? getAbiItem({ abi: abi2, name: eventName }) : void 0;
-  const events = !event ? abi2.filter((x) => x.type === "event") : void 0;
+  const { abi, address, args, blockHash, eventName, fromBlock, toBlock, strict } = parameters;
+  const event = eventName ? getAbiItem({ abi, name: eventName }) : void 0;
+  const events = !event ? abi.filter((x) => x.type === "event") : void 0;
   return getAction(client, getLogs, "getLogs")({
     address,
     args,
@@ -9700,10 +9720,10 @@ var init_getContractEvents = __esm({
 
 // node_modules/viem/_esm/utils/abi/decodeFunctionResult.js
 function decodeFunctionResult(parameters) {
-  const { abi: abi2, args, functionName, data } = parameters;
-  let abiItem = abi2[0];
+  const { abi, args, functionName, data } = parameters;
+  let abiItem = abi[0];
   if (functionName) {
-    const item = getAbiItem({ abi: abi2, args, name: functionName });
+    const item = getAbiItem({ abi, args, name: functionName });
     if (!item)
       throw new AbiFunctionNotFoundError(functionName, { docsPath: docsPath4 });
     abiItem = item;
@@ -10502,7 +10522,7 @@ var init_BlockOverrides = __esm({
 });
 
 // node_modules/viem/_esm/constants/abis.js
-var multicall3Abi, batchGatewayAbi, universalResolverErrors, universalResolverResolveAbi, universalResolverReverseAbi, textResolverAbi, addressResolverAbi, erc1271Abi, erc6492SignatureValidatorAbi, erc20Abi;
+var multicall3Abi, batchGatewayAbi, universalResolverErrors, universalResolverResolveAbi, universalResolverReverseAbi, textResolverAbi, addressResolverAbi, erc1271Abi, erc6492SignatureValidatorAbi, erc20Abi, erc5267Abi, weth9Abi;
 var init_abis = __esm({
   "node_modules/viem/_esm/constants/abis.js"() {
     multicall3Abi = [
@@ -11044,6 +11064,57 @@ var init_abis = __esm({
         ]
       }
     ];
+    erc5267Abi = [
+      {
+        inputs: [],
+        name: "eip712Domain",
+        outputs: [
+          { name: "fields", type: "bytes1" },
+          { name: "name", type: "string" },
+          { name: "version", type: "string" },
+          { name: "chainId", type: "uint256" },
+          { name: "verifyingContract", type: "address" },
+          { name: "salt", type: "bytes32" },
+          { name: "extensions", type: "uint256[]" }
+        ],
+        stateMutability: "view",
+        type: "function"
+      }
+    ];
+    weth9Abi = [
+      ...erc20Abi,
+      {
+        type: "event",
+        name: "Deposit",
+        inputs: [
+          { indexed: true, name: "dst", type: "address" },
+          { indexed: false, name: "wad", type: "uint256" }
+        ]
+      },
+      {
+        type: "event",
+        name: "Withdrawal",
+        inputs: [
+          { indexed: true, name: "src", type: "address" },
+          { indexed: false, name: "wad", type: "uint256" }
+        ]
+      },
+      {
+        type: "function",
+        name: "deposit",
+        stateMutability: "payable",
+        inputs: [],
+        outputs: []
+      },
+      {
+        type: "function",
+        name: "withdraw",
+        stateMutability: "nonpayable",
+        inputs: [{ name: "wad", type: "uint256" }],
+        outputs: []
+      },
+      { type: "fallback", stateMutability: "payable" }
+    ];
   }
 });
 
@@ -11068,10 +11139,10 @@ var init_contracts = __esm({
 
 // node_modules/viem/_esm/utils/abi/encodeDeployData.js
 function encodeDeployData(parameters) {
-  const { abi: abi2, args, bytecode: bytecode2 } = parameters;
+  const { abi, args, bytecode: bytecode2 } = parameters;
   if (!args || args.length === 0)
     return bytecode2;
-  const description = abi2.find((x) => "type" in x && x.type === "constructor");
+  const description = abi.find((x) => "type" in x && x.type === "constructor");
   if (!description)
     throw new AbiConstructorNotFoundError({ docsPath: docsPath5 });
   if (!("inputs" in description))
@@ -11263,9 +11334,9 @@ var init_ccip = __esm({
 
 // node_modules/viem/_esm/utils/abi/decodeFunctionData.js
 function decodeFunctionData(parameters) {
-  const { abi: abi2, data } = parameters;
+  const { abi, data } = parameters;
   const signature = slice(data, 0, 4);
-  const description = abi2.find((x) => x.type === "function" && signature === toFunctionSelector(formatAbiItem2(x)));
+  const description = abi.find((x) => x.type === "function" && signature === toFunctionSelector(formatAbiItem2(x)));
   if (!description)
     throw new AbiFunctionSignatureNotFoundError(signature, {
       docsPath: "/docs/contract/decodeFunctionData"
@@ -11287,10 +11358,10 @@ var init_decodeFunctionData = __esm({
 
 // node_modules/viem/_esm/utils/abi/encodeErrorResult.js
 function encodeErrorResult(parameters) {
-  const { abi: abi2, errorName, args } = parameters;
-  let abiItem = abi2[0];
+  const { abi, errorName, args } = parameters;
+  let abiItem = abi[0];
   if (errorName) {
-    const item = getAbiItem({ abi: abi2, args, name: errorName });
+    const item = getAbiItem({ abi, args, name: errorName });
     if (!item)
       throw new AbiErrorNotFoundError(errorName, { docsPath: docsPath6 });
     abiItem = item;
@@ -11322,10 +11393,10 @@ var init_encodeErrorResult = __esm({
 
 // node_modules/viem/_esm/utils/abi/encodeFunctionResult.js
 function encodeFunctionResult(parameters) {
-  const { abi: abi2, functionName, result } = parameters;
-  let abiItem = abi2[0];
+  const { abi, functionName, result } = parameters;
+  let abiItem = abi[0];
   if (functionName) {
-    const item = getAbiItem({ abi: abi2, name: functionName });
+    const item = getAbiItem({ abi, name: functionName });
     if (!item)
       throw new AbiFunctionNotFoundError(functionName, { docsPath: docsPath7 });
     abiItem = item;
@@ -11553,19 +11624,13 @@ function withTimeout(fn, { errorInstance = new Error("timed out"), timeout, sign
       try {
         if (timeout > 0) {
           timeoutId = setTimeout(() => {
-            if (signal) {
+            if (signal)
               controller.abort();
-            } else {
-              reject(errorInstance);
-            }
+            reject(errorInstance);
           }, timeout);
         }
         resolve(await fn({ signal: controller?.signal || null }));
       } catch (err) {
-        if (controller?.signal.aborted && isAbortError(err)) {
-          reject(errorInstance);
-          return;
-        }
         reject(err);
       } finally {
         clearTimeout(timeoutId);
@@ -11575,7 +11640,6 @@ function withTimeout(fn, { errorInstance = new Error("timed out"), timeout, sign
 }
 var init_withTimeout = __esm({
   "node_modules/viem/_esm/utils/promise/withTimeout.js"() {
-    init_utils3();
   }
 });
 
@@ -11835,7 +11899,7 @@ var init_ccip2 = __esm({
 
 // node_modules/viem/_esm/actions/public/call.js
 async function call(client, args) {
-  const { account: account_ = client.account, authorizationList, batch = Boolean(client.batch?.multicall), blockHash, blockNumber, blockTag = client.experimental_blockTag ?? "latest", requireCanonical, accessList, blobs, blockOverrides, code, data: data_, factory, factoryData, gas, gasPrice, maxFeePerBlobGas, maxFeePerGas, maxPriorityFeePerGas, nonce, requestOptions, to, value, stateOverride, ...rest } = args;
+  const { account: account_ = client.account, authorizationList, batch = Boolean(client.batch?.multicall), blockHash, blockNumber, blockTag = client.experimental_blockTag ?? "latest", requireCanonical, accessList, blobVersionedHashes, blobs, blockOverrides, code, data: data_, factory, factoryData, gas, gasPrice, maxFeePerBlobGas, maxFeePerGas, maxPriorityFeePerGas, nonce, requestOptions, to, value, stateOverride, ...rest } = args;
   const account2 = account_ ? parseAccount(account_) : void 0;
   if (code && (factory || factoryData))
     throw new BaseError2("Cannot provide both `code` & `factory`/`factoryData` as parameters.");
@@ -11877,6 +11941,7 @@ async function call(client, args) {
       accessList,
       account: account2,
       authorizationList,
+      blobVersionedHashes,
       blobs,
       data,
       gas,
@@ -12129,9 +12194,9 @@ var init_call = __esm({
 
 // node_modules/viem/_esm/actions/public/readContract.js
 async function readContract(client, parameters) {
-  const { abi: abi2, address, args, functionName, ...rest } = parameters;
+  const { abi, address, args, functionName, ...rest } = parameters;
   const calldata = encodeFunctionData({
-    abi: abi2,
+    abi,
     args,
     functionName
   });
@@ -12142,14 +12207,14 @@ async function readContract(client, parameters) {
       to: address
     });
     return decodeFunctionResult({
-      abi: abi2,
+      abi,
       args,
       functionName,
       data: data || "0x"
     });
   } catch (error) {
     throw getContractError(error, {
-      abi: abi2,
+      abi,
       address,
       args,
       docsPath: "/docs/contract/readContract",
@@ -12169,9 +12234,9 @@ var init_readContract = __esm({
 
 // node_modules/viem/_esm/actions/public/simulateContract.js
 async function simulateContract(client, parameters) {
-  const { abi: abi2, address, args, functionName, dataSuffix = typeof client.dataSuffix === "string" ? client.dataSuffix : client.dataSuffix?.value, ...callRequest } = parameters;
+  const { abi, address, args, functionName, dataSuffix = typeof client.dataSuffix === "string" ? client.dataSuffix : client.dataSuffix?.value, ...callRequest } = parameters;
   const account2 = callRequest.account === void 0 ? client.account : callRequest.account && parseAccount(callRequest.account);
-  const calldata = encodeFunctionData({ abi: abi2, args, functionName });
+  const calldata = encodeFunctionData({ abi, args, functionName });
   try {
     const { data } = await getAction(client, call, "call")({
       batch: false,
@@ -12185,12 +12250,12 @@ async function simulateContract(client, parameters) {
       account: account2
     });
     const result = decodeFunctionResult({
-      abi: abi2,
+      abi,
       args,
       functionName,
       data: data || "0x"
     });
-    const minimizedAbi = abi2.filter((abiItem) => "name" in abiItem && abiItem.name === parameters.functionName);
+    const minimizedAbi = abi.filter((abiItem) => "name" in abiItem && abiItem.name === parameters.functionName);
     return {
       result,
       request: {
@@ -12205,7 +12270,7 @@ async function simulateContract(client, parameters) {
     };
   } catch (error) {
     throw getContractError(error, {
-      abi: abi2,
+      abi,
       address,
       args,
       docsPath: "/docs/contract/simulateContract",
@@ -12371,10 +12436,12 @@ async function withCache(fn, { cacheKey: cacheKey2, cacheTime = Number.POSITIVE_
   }
   try {
     const data = await promise;
-    cache.response.set({ created: /* @__PURE__ */ new Date(), data });
+    if (cache.promise.get() === promise)
+      cache.response.set({ created: /* @__PURE__ */ new Date(), data });
     return data;
   } finally {
-    cache.promise.clear();
+    if (cache.promise.get() === promise)
+      cache.promise.clear();
   }
 }
 var promiseCache, responseCache;
@@ -12463,7 +12530,7 @@ var init_uninstallFilter = __esm({
 
 // node_modules/viem/_esm/actions/public/watchContractEvent.js
 function watchContractEvent(client, parameters) {
-  const { abi: abi2, address, args, batch = true, eventName, fromBlock, onError, onLogs, poll: poll_, pollingInterval = client.pollingInterval, strict: strict_ } = parameters;
+  const { abi, address, args, batch = true, eventName, fromBlock, onError, onLogs, poll: poll_, pollingInterval = client.pollingInterval, strict: strict_ } = parameters;
   const enablePolling = (() => {
     if (typeof poll_ !== "undefined")
       return poll_;
@@ -12499,7 +12566,7 @@ function watchContractEvent(client, parameters) {
             emit.onLogs([log]);
       };
       const getLogsInRange = (from20, to) => getAction(client, getContractEvents, "getContractEvents")({
-        abi: abi2,
+        abi,
         address,
         args,
         eventName,
@@ -12511,12 +12578,14 @@ function watchContractEvent(client, parameters) {
         if (!initialized) {
           try {
             filter = await getAction(client, createContractEventFilter, "createContractEventFilter")({
-              abi: abi2,
+              abi,
               address,
               args,
               eventName,
               strict,
-              fromBlock
+              // A re-created filter starts after the last emitted log, so the
+              // logs from `fromBlock` are not emitted again.
+              fromBlock: previousBlockNumber === void 0 ? void 0 : previousBlockNumber + 1n
             });
           } catch {
           }
@@ -12527,6 +12596,7 @@ function watchContractEvent(client, parameters) {
         try {
           if (filter) {
             const logs = await getAction(client, getFilterChanges, "getFilterChanges")({ filter });
+            previousBlockNumber = logs.at(-1)?.blockNumber ?? previousBlockNumber;
             emitLogs(logs);
             return;
           }
@@ -12588,7 +12658,7 @@ function watchContractEvent(client, parameters) {
           const transport = getSubscriptionTransport(client);
           const skipUnmatched = Boolean(eventName || strict_);
           const topics = eventName ? encodeEventTopics({
-            abi: abi2,
+            abi,
             eventName,
             args
           }) : [];
@@ -12600,7 +12670,7 @@ function watchContractEvent(client, parameters) {
               const log = data.result;
               try {
                 const decoded = decodeEventLog({
-                  abi: abi2,
+                  abi,
                   data: log.data,
                   eventName,
                   topics: log.topics,
@@ -13101,8 +13171,9 @@ function serializeTransactionEIP2930(transaction, signature) {
     toRlp(serializedTransaction)
   ]);
 }
-function serializeTransactionLegacy(transaction, signature) {
+function serializeTransactionLegacy(transaction, signature_) {
   const { chainId = 0, gas, data, nonce, to, value, gasPrice } = transaction;
+  const signature = signature_ ?? (typeof transaction.r !== "undefined" && typeof transaction.s !== "undefined" && typeof transaction.v !== "undefined" ? { r: transaction.r, s: transaction.s, v: transaction.v } : void 0);
   assertTransactionLegacy(transaction);
   let serializedTransaction = [
     nonce ? numberToHex(nonce) : "0x",
@@ -13219,6 +13290,8 @@ async function verifyAuthorization({ address, authorization, signature }) {
       return await recoverAuthorizationAddress({ authorization, signature });
     } catch (error) {
       if (error instanceof InvalidYParityError)
+        return void 0;
+      if (error instanceof InvalidSValueError)
         return void 0;
       throw error;
     }
@@ -13808,8 +13881,11 @@ function validateTypedData(parameters) {
     for (const item of value)
       if (inner.endsWith("]"))
         validateArray(inner, item);
-      else if (Object.hasOwn(types, inner) && item)
-        validateData(types[inner], item);
+      else if (Object.hasOwn(types, inner)) {
+        if (item)
+          validateData(types[inner], item);
+      } else
+        validateData([{ name: "item", type: inner }], { item });
   };
   for (const type of Object.keys(types))
     validateReference(type);
@@ -15911,9 +15987,9 @@ async function multicall(client, parameters) {
   let currentChunk = 0;
   let currentChunkSize = 0;
   for (let i = 0; i < contracts2.length; i++) {
-    const { abi: abi2, address, args, functionName } = contracts2[i];
+    const { abi, address, args, functionName } = contracts2[i];
     try {
-      const callData = encodeFunctionData({ abi: abi2, args, functionName });
+      const callData = encodeFunctionData({ abi, args, functionName });
       currentChunkSize += (callData.length - 2) / 2;
       if (
         // Check if batching is enabled.
@@ -15932,7 +16008,7 @@ async function multicall(client, parameters) {
       });
     } catch (err) {
       const error = getContractError(err, {
-        abi: abi2,
+        abi,
         address,
         args,
         docsPath: "/docs/contract/multicall",
@@ -15999,14 +16075,14 @@ async function multicall(client, parameters) {
     for (let j = 0; j < aggregate3Result.length; j++) {
       const { returnData, success } = aggregate3Result[j];
       const { callData } = batches[i][j];
-      const { abi: abi2, address, functionName, args } = contracts2[results.length];
+      const { abi, address, functionName, args } = contracts2[results.length];
       try {
         if (callData === "0x")
           throw new AbiDecodingZeroDataError();
         if (!success)
           throw new RawContractError({ data: returnData });
         const result2 = decodeFunctionResult({
-          abi: abi2,
+          abi,
           args,
           data: returnData,
           functionName
@@ -16014,7 +16090,7 @@ async function multicall(client, parameters) {
         results.push(allowFailure ? { result: result2, status: "success" } : result2);
       } catch (err) {
         const error = getContractError(err, {
-          abi: abi2,
+          abi,
           address,
           args,
           docsPath: "/docs/contract/multicall",
@@ -16240,10 +16316,10 @@ function from10(abiItem, options = {}) {
     ...prepare ? { hash: getSignatureHash(item) } : {}
   };
 }
-function fromAbi(abi2, name, options) {
+function fromAbi(abi, name, options) {
   const { args = [], prepare = true } = options ?? {};
   const isSelector = validate2(name, { strict: false });
-  const abiItems = abi2.filter((abiItem2) => {
+  const abiItems = abi.filter((abiItem2) => {
     if (isSelector) {
       if (abiItem2.type === "function" || abiItem2.type === "error")
         return getSelector(abiItem2) === slice3(name, 0, 4);
@@ -16314,8 +16390,8 @@ function fromAbi(abi2, name, options) {
 function getSelector(...parameters) {
   const abiItem = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name] = parameters;
-      return fromAbi(abi2, name);
+      const [abi, name] = parameters;
+      return fromAbi(abi, name);
     }
     return parameters[0];
   })();
@@ -16324,8 +16400,8 @@ function getSelector(...parameters) {
 function getSignature(...parameters) {
   const abiItem = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name] = parameters;
-      return fromAbi(abi2, name);
+      const [abi, name] = parameters;
+      return fromAbi(abi, name);
     }
     return parameters[0];
   })();
@@ -16339,8 +16415,8 @@ function getSignature(...parameters) {
 function getSignatureHash(...parameters) {
   const abiItem = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name] = parameters;
-      return fromAbi(abi2, name);
+      const [abi, name] = parameters;
+      return fromAbi(abi, name);
     }
     return parameters[0];
   })();
@@ -17693,7 +17769,7 @@ init_extract();
 init_transactionRequest();
 init_assertRequest();
 async function createAccessList(client, args) {
-  const { account: account_ = client.account, blockNumber, blockTag = "latest", blobs, data, gas, gasPrice, maxFeePerBlobGas, maxFeePerGas, maxPriorityFeePerGas, to, value, ...rest } = args;
+  const { account: account_ = client.account, authorizationList, blockNumber, blockTag = "latest", blobVersionedHashes, blobs, data, gas, gasPrice, maxFeePerBlobGas, maxFeePerGas, maxPriorityFeePerGas, to, value, ...rest } = args;
   const account2 = account_ ? parseAccount(account_) : void 0;
   try {
     assertRequest(args);
@@ -17705,6 +17781,8 @@ async function createAccessList(client, args) {
       // Pick out extra data that might exist on the chain's transaction request type.
       ...extract(rest, { format: chainFormat }),
       account: account2,
+      authorizationList,
+      blobVersionedHashes,
       blobs,
       data,
       gas,
@@ -17938,6 +18016,9 @@ async function getDelegation(client, { address, blockNumber, blockTag = "latest"
   return getAddress(slice(code, 3, 23));
 }
 
+// node_modules/viem/_esm/actions/public/getEip712Domain.js
+init_abis();
+
 // node_modules/viem/_esm/errors/eip712.js
 init_base();
 var Eip712DomainNotFoundError = class extends BaseError2 {
@@ -17961,7 +18042,7 @@ async function getEip712Domain(client, parameters) {
   const { address, factory, factoryData } = parameters;
   try {
     const [fields, name, version6, chainId, verifyingContract, salt, extensions] = await getAction(client, readContract, "readContract")({
-      abi,
+      abi: erc5267Abi,
       address,
       functionName: "eip712Domain",
       factory,
@@ -17986,23 +18067,6 @@ async function getEip712Domain(client, parameters) {
     throw error;
   }
 }
-var abi = [
-  {
-    inputs: [],
-    name: "eip712Domain",
-    outputs: [
-      { name: "fields", type: "bytes1" },
-      { name: "name", type: "string" },
-      { name: "version", type: "string" },
-      { name: "chainId", type: "uint256" },
-      { name: "verifyingContract", type: "address" },
-      { name: "salt", type: "bytes32" },
-      { name: "extensions", type: "uint256[]" }
-    ],
-    stateMutability: "view",
-    type: "function"
-  }
-];
 
 // node_modules/viem/_esm/actions/public/getFeeHistory.js
 init_toHex();
@@ -18227,14 +18291,14 @@ async function simulateBlocks(client, parameters) {
     return result.map((block3, i) => ({
       ...formatBlock(block3),
       calls: block3.calls.map((call2, j) => {
-        const { abi: abi2, args, functionName, to } = blocks[i].calls[j];
+        const { abi, args, functionName, to } = blocks[i].calls[j];
         const data = call2.error?.data ?? call2.returnData;
         const gasUsed = BigInt(call2.gasUsed);
         const maxUsedGas = call2.maxUsedGas === void 0 ? void 0 : BigInt(call2.maxUsedGas);
         const logs = call2.logs?.map((log) => formatLog(log));
         const status = call2.status === "0x1" ? "success" : "failure";
-        const result2 = abi2 && status === "success" && data !== "0x" ? decodeFunctionResult({
-          abi: abi2,
+        const result2 = abi && status === "success" && data !== "0x" ? decodeFunctionResult({
+          abi,
           args,
           data,
           functionName
@@ -18250,7 +18314,7 @@ async function simulateBlocks(client, parameters) {
           if (!error2)
             return void 0;
           return getContractError(error2, {
-            abi: abi2 ?? [],
+            abi: abi ?? [],
             address: to ?? "0x",
             args,
             functionName: functionName ?? "<unknown>"
@@ -18288,8 +18352,8 @@ init_Hex();
 function encode4(...parameters) {
   const [abiConstructor, options] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, options2] = parameters;
-      return [fromAbi2(abi2), options2];
+      const [abi, options2] = parameters;
+      return [fromAbi2(abi), options2];
     }
     return parameters;
   })();
@@ -18299,8 +18363,8 @@ function encode4(...parameters) {
 function from11(abiConstructor) {
   return from10(abiConstructor);
 }
-function fromAbi2(abi2) {
-  const item = abi2.find((item2) => item2.type === "constructor");
+function fromAbi2(abi) {
+  const item = abi.find((item2) => item2.type === "constructor");
   if (!item)
     throw new NotFoundError({ name: "constructor" });
   return item;
@@ -18316,8 +18380,8 @@ init_Hex();
 function decodeResult(...parameters) {
   const [abiFunction, data, options = {}] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, data2, options2] = parameters;
-      return [fromAbi3(abi2, name), data2, options2];
+      const [abi, name, data2, options2] = parameters;
+      return [fromAbi3(abi, name), data2, options2];
     }
     return parameters;
   })();
@@ -18334,8 +18398,8 @@ function decodeResult(...parameters) {
 function encodeData2(...parameters) {
   const [abiFunction, args = []] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, args3] = parameters;
-      return [fromAbi3(abi2, name, { args: args3 }), args3];
+      const [abi, name, args3] = parameters;
+      return [fromAbi3(abi, name, { args: args3 }), args3];
     }
     const [abiFunction2, args2] = parameters;
     return [abiFunction2, args2];
@@ -18351,8 +18415,8 @@ function encodeData2(...parameters) {
 function from13(abiFunction, options = {}) {
   return from10(abiFunction, options);
 }
-function fromAbi3(abi2, name, options) {
-  const item = fromAbi(abi2, name, options);
+function fromAbi3(abi, name, options) {
+  const item = fromAbi(abi, name, options);
   if (item.type !== "function")
     throw new NotFoundError({ name, type: "function" });
   return item;
@@ -19254,7 +19318,9 @@ function watchEvent(client, { address, args, batch = true, event, events, fromBl
               event,
               events,
               strict,
-              fromBlock
+              // A re-created filter starts after the last emitted log, so the
+              // logs from `fromBlock` are not emitted again.
+              fromBlock: previousBlockNumber === void 0 ? void 0 : previousBlockNumber + 1n
             });
           } catch {
           }
@@ -19265,6 +19331,7 @@ function watchEvent(client, { address, args, batch = true, event, events, fromBl
         try {
           if (filter) {
             const logs = await getAction(client, getFilterChanges, "getFilterChanges")({ filter });
+            previousBlockNumber = logs.at(-1)?.blockNumber ?? previousBlockNumber;
             emitLogs(logs);
             return;
           }
@@ -19446,11 +19513,18 @@ function watchPendingTransactions(client, { batch = true, onError, onTransaction
 init_hashMessage();
 
 // node_modules/viem/_esm/utils/siwe/parseSiweMessage.js
-var siweDateTimeRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+var siweDateTimeRegex = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 function isValidSiweDateTime(value) {
-  if (!siweDateTimeRegex.test(value))
+  const match = value.match(siweDateTimeRegex);
+  if (!match)
     return false;
-  return !Number.isNaN(new Date(value).getTime());
+  if (Number.isNaN(new Date(value).getTime()))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second);
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
 }
 function parseSiweDateTime(value) {
   if (!isValidSiweDateTime(value))
@@ -19465,6 +19539,8 @@ function parseSiweMessage(message) {
     if (/[\r\n\u2028\u2029]/.test(section))
       return {};
   }
+  if (suffixMatch && suffixMatch.index + suffixMatch[0].length !== message.length)
+    return {};
   const { scheme, statement, ...prefix } = prefixMatch?.groups ?? {};
   const { chainId, expirationTime, issuedAt, notBefore, requestId, resources: resources_, ...suffix } = suffixMatch?.groups ?? {};
   const resources = resources_?.split("\n- ").slice(1);
@@ -19475,18 +19551,86 @@ function parseSiweMessage(message) {
     ...expirationTime ? { expirationTime: parseSiweDateTime(expirationTime) } : {},
     ...issuedAt ? { issuedAt: parseSiweDateTime(issuedAt) } : {},
     ...notBefore ? { notBefore: parseSiweDateTime(notBefore) } : {},
-    ...requestId ? { requestId } : {},
+    ...requestId !== void 0 ? { requestId } : {},
     ...resources ? { resources } : {},
     ...scheme ? { scheme } : {},
-    ...statement ? { statement } : {}
+    ...statement !== void 0 ? { statement } : {}
   };
 }
-var prefixRegex = /^(?:(?<scheme>[a-zA-Z][a-zA-Z0-9+\-.]*):\/\/)?(?<domain>[a-zA-Z0-9+-.]*(?::[0-9]{1,5})?) (?:wants you to sign in with your Ethereum account:\n)(?<address>0x[a-fA-F0-9]{40})\n\n(?:(?<statement>.*)\n\n)?/;
+var prefixRegex = /^(?:(?<scheme>[a-zA-Z][a-zA-Z0-9+\-.]*):\/\/)?(?<domain>(?:(?:[a-zA-Z0-9\-._~!$&'()*+,;=:]|%[0-9a-fA-F]{2})*@)?(?:\[[a-zA-Z0-9\-._~!$&'()*+,;=:]+\]|(?:[a-zA-Z0-9\-._~!$&'()*+,;=]|%[0-9a-fA-F]{2})+)(?::[0-9]{1,5})?) (?:wants you to sign in with your Ethereum account:\n)(?<address>0x[a-fA-F0-9]{40})\n\n(?:(?<statement>.*)\n\n)?/;
 var suffixRegex = /^(?:URI: (?<uri>.+))\n(?:Version: (?<version>.+))\n(?:Chain ID: (?<chainId>\d+))\n(?:Nonce: (?<nonce>[a-zA-Z0-9]+))\n(?:Issued At: (?<issuedAt>.+))(?:\nExpiration Time: (?<expirationTime>.+))?(?:\nNot Before: (?<notBefore>.+))?(?:\nRequest ID: (?<requestId>.*))?(?:\nResources:(?<resources>(?:\n- .+)*))?/m;
 
 // node_modules/viem/_esm/utils/siwe/validateSiweMessage.js
 init_isAddress();
 init_isAddressEqual();
+
+// node_modules/viem/_esm/utils/siwe/utils.js
+function isUri(value) {
+  if (/[^a-z0-9:/?#[\]@!$&'()*+,;=.\-_~%]/i.test(value))
+    return false;
+  if (/%[^0-9a-f]/i.test(value))
+    return false;
+  if (/%[0-9a-f](:?[^0-9a-f]|$)/i.test(value))
+    return false;
+  const splitted = splitUri(value);
+  const scheme = splitted[1];
+  const authority = splitted[2];
+  const path = splitted[3];
+  const query = splitted[4];
+  const fragment = splitted[5];
+  if (!(scheme?.length && path.length >= 0))
+    return false;
+  if (authority?.length) {
+    if (!(path.length === 0 || /^\//.test(path)))
+      return false;
+  } else {
+    if (/^\/\//.test(path))
+      return false;
+  }
+  if (authority?.includes("[")) {
+    const ipLiteral = authority.match(/^(?:[^@]*@)?\[([^\]]*)\](?::\d*)?$/);
+    if (!ipLiteral || !isIpLiteral(ipLiteral[1]))
+      return false;
+  }
+  if (!/^[a-z][a-z0-9+\-.]*$/.test(scheme.toLowerCase()))
+    return false;
+  let out = "";
+  out += `${scheme}:`;
+  if (authority?.length)
+    out += `//${authority}`;
+  out += path;
+  if (query?.length)
+    out += `?${query}`;
+  if (fragment?.length)
+    out += `#${fragment}`;
+  return out;
+}
+function isIpLiteral(value) {
+  if (/^v[0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+$/i.test(value))
+    return true;
+  const parts = value.split("::");
+  if (parts.length > 2)
+    return false;
+  const groups = parts.flatMap((part) => part ? part.split(":") : []);
+  const ipv4 = parts.at(-1)?.split(":").at(-1);
+  const ipv4Groups = ipv4?.includes(".") ? 2 : 0;
+  if (ipv4Groups) {
+    if (!ipv4Regex.test(ipv4))
+      return false;
+    groups.pop();
+  }
+  if (!groups.every((group) => /^[0-9a-f]{1,4}$/i.test(group)))
+    return false;
+  const count = groups.length + ipv4Groups;
+  return parts.length === 2 ? count <= 7 : count === 8;
+}
+var decOctet = "(?:25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])";
+var ipv4Regex = new RegExp(`^${decOctet}(?:\\.${decOctet}){3}$`);
+function splitUri(value) {
+  return value.match(/(?:([^:/?#]+):)?(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?/);
+}
+
+// node_modules/viem/_esm/utils/siwe/validateSiweMessage.js
 function validateSiweMessage(parameters) {
   const { address, domain, message, nonce, scheme, time = /* @__PURE__ */ new Date() } = parameters;
   if (domain && message.domain !== domain)
@@ -19499,7 +19643,13 @@ function validateSiweMessage(parameters) {
     return false;
   if (message.version !== void 0 && message.version !== "1")
     return false;
+  if (message.uri !== void 0 && !isUri(message.uri))
+    return false;
+  if (message.resources?.some((resource) => !isUri(resource)))
+    return false;
   if (Number.isNaN(time.getTime()))
+    return false;
+  if (message.issuedAt && Number.isNaN(message.issuedAt.getTime()))
     return false;
   if (message.expirationTime) {
     if (Number.isNaN(message.expirationTime.getTime()))
@@ -19949,6 +20099,8 @@ init_serializeTransaction();
 function serializeTransaction2(transaction, signature) {
   if (isDeposit(transaction))
     return serializeTransactionDeposit(transaction);
+  if (transaction.type === "postExec")
+    return serializeTransactionPostExec(transaction);
   return serializeTransaction(transaction, signature);
 }
 function serializeTransactionDeposit(transaction) {
@@ -19968,6 +20120,9 @@ function serializeTransactionDeposit(transaction) {
     "0x7e",
     toRlp(serializedTransaction)
   ]);
+}
+function serializeTransactionPostExec(transaction) {
+  return concatHex(["0x7d", transaction.data]);
 }
 function isDeposit(transaction) {
   if (transaction.type === "deposit")
@@ -23911,10 +24066,10 @@ function from17(abiItem, options = {}) {
     ...prepare ? { hash: getSignatureHash2(item) } : {}
   };
 }
-function fromAbi4(abi2, name, options) {
+function fromAbi4(abi, name, options) {
   const { args = [], prepare = true } = options ?? {};
   const isSelector = validate6(name, { strict: false });
-  const abiItems = abi2.filter((abiItem2) => {
+  const abiItems = abi.filter((abiItem2) => {
     if (isSelector) {
       if (abiItem2.type === "function" || abiItem2.type === "error")
         return getSelector4(abiItem2) === slice4(name, 0, 4);
@@ -23985,8 +24140,8 @@ function fromAbi4(abi2, name, options) {
 function getSelector4(...parameters) {
   const abiItem = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name] = parameters;
-      return fromAbi4(abi2, name);
+      const [abi, name] = parameters;
+      return fromAbi4(abi, name);
     }
     return parameters[0];
   })();
@@ -23995,8 +24150,8 @@ function getSelector4(...parameters) {
 function getSignature2(...parameters) {
   const abiItem = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name] = parameters;
-      return fromAbi4(abi2, name);
+      const [abi, name] = parameters;
+      return fromAbi4(abi, name);
     }
     return parameters[0];
   })();
@@ -24010,8 +24165,8 @@ function getSignature2(...parameters) {
 function getSignatureHash2(...parameters) {
   const abiItem = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name] = parameters;
-      return fromAbi4(abi2, name);
+      const [abi, name] = parameters;
+      return fromAbi4(abi, name);
     }
     return parameters[0];
   })();
@@ -24172,8 +24327,8 @@ function assertArgs(abiEvent, args, matchArgs) {
 function decode4(...parameters) {
   const [abiEvent_, log] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, log2] = parameters;
-      return [fromAbi5(abi2, name), log2];
+      const [abi, name, log2] = parameters;
+      return [fromAbi5(abi, name), log2];
     }
     return parameters;
   })();
@@ -24269,8 +24424,8 @@ function decode4(...parameters) {
 function encode8(...parameters) {
   const [abiEvent, args] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, args3] = parameters;
-      return [fromAbi5(abi2, name), args3];
+      const [abi, name, args3] = parameters;
+      return [fromAbi5(abi, name), args3];
     }
     const [abiEvent2, args2] = parameters;
     return [abiEvent2, args2];
@@ -24311,8 +24466,8 @@ function format3(abiEvent) {
 function from18(abiEvent, options = {}) {
   return from17(abiEvent, options);
 }
-function fromAbi5(abi2, name, options) {
-  const item = fromAbi4(abi2, name, options);
+function fromAbi5(abi, name, options) {
+  const item = fromAbi4(abi, name, options);
   if (item.type !== "event")
     throw new NotFoundError2({ name, type: "event" });
   return item;
@@ -24484,8 +24639,8 @@ __export(AbiFunction_exports2, {
 function decodeData(...parameters) {
   const [abiFunction, data] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, data2] = parameters;
-      return [fromAbi6(abi2, name), data2];
+      const [abi, name, data2] = parameters;
+      return [fromAbi6(abi, name), data2];
     }
     return parameters;
   })();
@@ -24509,8 +24664,8 @@ function decodeData(...parameters) {
 function decodeResult2(...parameters) {
   const [abiFunction, data, options = {}] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, data2, options2] = parameters;
-      return [fromAbi6(abi2, name), data2, options2];
+      const [abi, name, data2, options2] = parameters;
+      return [fromAbi6(abi, name), data2, options2];
     }
     return parameters;
   })();
@@ -24527,8 +24682,8 @@ function decodeResult2(...parameters) {
 function encodeData3(...parameters) {
   const [abiFunction, args = []] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, args3] = parameters;
-      return [fromAbi6(abi2, name, { args: args3 }), args3];
+      const [abi, name, args3] = parameters;
+      return [fromAbi6(abi, name, { args: args3 }), args3];
     }
     const [abiFunction2, args2] = parameters;
     return [abiFunction2, args2];
@@ -24544,8 +24699,8 @@ function encodeData3(...parameters) {
 function encodeResult(...parameters) {
   const [abiFunction, output, options = {}] = (() => {
     if (Array.isArray(parameters[0])) {
-      const [abi2, name, output2, options2] = parameters;
-      return [fromAbi6(abi2, name), output2, options2];
+      const [abi, name, output2, options2] = parameters;
+      return [fromAbi6(abi, name), output2, options2];
     }
     return parameters;
   })();
@@ -24567,8 +24722,8 @@ function format4(abiFunction) {
 function from19(abiFunction, options = {}) {
   return from17(abiFunction, options);
 }
-function fromAbi6(abi2, name, options) {
-  const item = fromAbi4(abi2, name, options);
+function fromAbi6(abi, name, options) {
+  const item = fromAbi4(abi, name, options);
   if (item.type !== "function")
     throw new NotFoundError2({ name, type: "function" });
   return item;

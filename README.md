@@ -188,6 +188,8 @@ The agent records at most one skip event for a due period. A skip does not advan
 
 Agent tests mock Textile quotes, Altana sessions, and transaction execution. These commands must not send Celo transactions.
 
+Dependency security: viem, ws and fflate were bumped, vitest was upgraded to 4.x, and `postcss` is pinned via an npm `overrides` entry in the root `package.json`. `npm audit` is clean (0 vulnerabilities).
+
 ## Mainnet safeguards
 
 - Celo mainnet only (chain ID 42220).
