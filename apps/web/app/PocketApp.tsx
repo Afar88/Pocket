@@ -49,7 +49,9 @@ import {
   PERMIT2,
   SIGNATURE_CHECKERS,
   encodeSession,
-  decodeSession
+  decodeSession,
+  availabilityFromRateResponse,
+  type CurrencyAvailability
 } from "@pocket/core";
 
 type AppConfig = {
@@ -122,7 +124,13 @@ type BlockscoutLogPage = {
   next_page_params?: Record<string, string | number | null> | null;
 };
 type ActivityCache = { payments: PaymentRow[]; walletMoves: WalletMove[] };
-type TextileRate = { bid: string; source?: "bid" | "last" };
+// available === false: nobody is bidding on Textile right now. `bid` then
+// holds the last trade, used only to size agent-key caps, never shown as a
+// usable rate.
+type TextileRate = { bid: string; source?: "bid" | "last"; available?: boolean };
+const RATE_STATUS_POLL_MS = 60_000;
+const PAUSED_TAG = "Paused · no buyers right now";
+function currencyDisplayName(name: string): string { return name.replace(/\s*\(wrapped\)\s*/i, ""); }
 type CachedTextileRate = { rate: TextileRate; cachedAt: number };
 const RATE_CACHE_TTL_MS = 2 * 60_000;
 const RATE_FETCH_TIMEOUT_MS = 4_000;
@@ -535,6 +543,9 @@ export default function PocketApp() {
   const [historyUpdating, setHistoryUpdating] = useState(false);
   const [showCompleted, setShowCompleted] = useState(false);
   const rateCacheRef = useRef<Map<string, CachedTextileRate>>(new Map());
+  // Textile availability per payout currency code. Missing or "unknown" means
+  // we couldn't check (feed down): the currency stays selectable.
+  const [rateAvailability, setRateAvailability] = useState<Record<string, CurrencyAvailability>>({});
 
   const [recipient, setRecipient] = useState("");
   const [amount, setAmount] = useState("");
@@ -643,7 +654,20 @@ export default function PocketApp() {
         signal: controller.signal
       });
       if (!response.ok) throw new Error("No live Textile rate is available for " + currency.symbol + ".");
-      const rate = await response.json() as TextileRate;
+      const body = await response.json() as TextileRate & { lastPrice?: string };
+      const state = availabilityFromRateResponse(true, body);
+      if (state !== "unknown") setRateAvailability((current) => current[currency.code] === state ? current : { ...current, [currency.code]: state });
+      if (body.available === false) {
+        // Paused on Textile. Keep the last trade only for key-cap sizing.
+        if (!body.lastPrice || !Number.isFinite(Number(body.lastPrice)) || Number(body.lastPrice) <= 0) {
+          throw new Error(currency.name + " is paused on Textile: no buyers right now.");
+        }
+        parseUnits(body.lastPrice, 18);
+        const pausedRate: TextileRate = { bid: body.lastPrice, source: "last", available: false };
+        rateCacheRef.current.set(currency.code, { rate: pausedRate, cachedAt: Date.now() });
+        return pausedRate;
+      }
+      const rate: TextileRate = { bid: body.bid, source: body.source, available: true };
       if (!rate.bid || !Number.isFinite(Number(rate.bid)) || Number(rate.bid) <= 0) {
         throw new Error("Textile returned an invalid rate for " + currency.symbol + ".");
       }
@@ -676,6 +700,13 @@ export default function PocketApp() {
     setRateSource(null);
     const applyRate = (rate: TextileRate, first: boolean) => {
       if (cancelled) return;
+      if (rate.available === false) {
+        // No buyers: don't present the last trade as a usable rate.
+        setLiveRate(null);
+        setRateSource(null);
+        if (first) setMinRate("");
+        return;
+      }
       const live = parseUnits(rate.bid, 18);
       const floor = live * 98n / 100n;
       setLiveRate(rate.bid);
@@ -696,6 +727,39 @@ export default function PocketApp() {
     const timer = window.setInterval(() => load(false), 60_000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [payoutToken, getTextileRate, fetchTextileRate]);
+
+  // Re-check which Textile currencies have buyers, on load and every minute,
+  // so paused currencies switch back on by themselves.
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      try {
+        const response = await fetch("/api/rates/status", { cache: "no-store", signal: AbortSignal.timeout(RATE_FETCH_TIMEOUT_MS * 2) });
+        const body = await response.json().catch(() => null) as { currencies?: Record<string, unknown> } | null;
+        if (cancelled) return;
+        if (!response.ok || !body?.currencies) {
+          // Feed down: can't check right now. Don't mark anything as paused.
+          setRateAvailability((current) => Object.fromEntries(Object.keys(current).map((code) => [code, "unknown" as CurrencyAvailability])));
+          return;
+        }
+        const next: Record<string, CurrencyAvailability> = {};
+        for (const [code, entry] of Object.entries(body.currencies)) next[code] = availabilityFromRateResponse(true, entry);
+        setRateAvailability(next);
+      } catch {
+        if (!cancelled) setRateAvailability((current) => Object.fromEntries(Object.keys(current).map((code) => [code, "unknown" as CurrencyAvailability])));
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), RATE_STATUS_POLL_MS);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
+
+  // USDT payouts never depend on Textile, so they are never paused.
+  const isCurrencyPaused = useCallback((currency: (typeof POCKET_CURRENCIES)[number] | undefined) =>
+    !!currency && !currency.isUsdt && rateAvailability[currency.code] === "paused", [rateAvailability]);
+  const isTokenPaused = useCallback((token: string) =>
+    isCurrencyPaused(POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === token.toLowerCase())), [isCurrencyPaused]);
 
   useEffect(() => {
     if (tab !== "key") return;
@@ -1206,6 +1270,7 @@ export default function PocketApp() {
       if (!label.trim()) throw new Error("Add a name for this pocket.");
       const currency = POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === payoutToken.toLowerCase());
       if (!currency) throw new Error("Choose a currency from the verified list.");
+      if (isCurrencyPaused(currency)) throw new Error(currencyDisplayName(currency.name) + " is paused on Textile (no buyers right now). Pick another currency or try again in a minute.");
       if (receiverNote.length > 80) throw new Error("The public note must be 80 characters or fewer.");
       const amountRaw = parseUnits(amount, usdtDecimals);
       if (!amount.trim()) throw new Error("Enter the USDT amount for this pocket.");
@@ -1303,6 +1368,10 @@ export default function PocketApp() {
       if (editNote.length > 80) throw new Error("The public note must be 80 characters or fewer.");
       const currency = POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === editPayoutToken.toLowerCase());
       if (!currency) throw new Error("Choose a currency from the verified list.");
+      const editedPocket = pockets.find((item) => item.id === id);
+      if (isCurrencyPaused(currency) && editedPocket?.payoutToken.toLowerCase() !== currency.address.toLowerCase()) {
+        throw new Error(currencyDisplayName(currency.name) + " is paused on Textile (no buyers right now). Pick another currency or try again in a minute.");
+      }
       const amountRaw = parseUnits(editAmount, usdtDecimals);
       const payoutCapRaw = parseUnits(editPayoutCap, currency.decimals);
       if (amountRaw <= 0n || amountRaw > parseUnits(MAX_USDT_DAILY_CAP, usdtDecimals)) throw new Error("Keep each pocket between 0 and " + MAX_USDT_DAILY_CAP + " USDT.");
@@ -1770,19 +1839,20 @@ export default function PocketApp() {
           <input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="0x..." />
           <label>Receiver gets <Info text="MiniPay shows dollars only." /></label>
           <select value={payoutToken} onChange={(e) => { const value=e.target.value as Address; setPayoutToken(value); const currency=POCKET_CURRENCIES.find((item)=>item.address.toLowerCase()===value.toLowerCase()); if(currency) setPayoutCap(""); }}>
-            {POCKET_CURRENCIES.filter((currency)=>currency.payable!==false).map((currency)=><option key={currency.address} value={currency.address}>{currency.name} ({currency.symbol})</option>)}
+            {POCKET_CURRENCIES.filter((currency)=>currency.payable!==false).map((currency)=>{ const paused = isCurrencyPaused(currency); return <option key={currency.address} value={currency.address} disabled={paused && currency.address.toLowerCase()!==payoutToken.toLowerCase()}>{currency.name} ({currency.symbol}){paused ? " · " + PAUSED_TAG : ""}</option>; })}
           </select>
+          {isTokenPaused(payoutToken) && <p className="paused-hint"><span className="pill paused-tag">{PAUSED_TAG}</span> Pick another currency for now. It switches back on by itself when buyers return.</p>}
           <div className="row">
             <div><label>USDT amount <Info text="Keep it within your agent's daily limit, which also covers small relay fees." /></label><input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" /></div>
             <div><label>Repeat</label><select value={period} onChange={(e) => setPeriod(e.target.value)}>{PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></div>
           </div>
           <label>Daily payout cap ({POCKET_CURRENCIES.find((item)=>item.address.toLowerCase()===payoutToken.toLowerCase())?.symbol}) <Info text={POCKET_CURRENCIES.find((item)=>item.address.toLowerCase()===payoutToken.toLowerCase())?.isUsdt ? "The most this pocket can pay out in a day. It must be at least the USDT amount above, or the payout is skipped." : "The most this pocket can pay out in a day, in the receiver's currency. It must be at least the USDT amount × the rate" + (liveRate && amount ? " (about " + Math.ceil(Number(amount) * Number(liveRate)).toLocaleString() + " now)" : "") + ". Add ~10% headroom for rate moves, or the payout is skipped."} /></label>
           <input value={payoutCap} onChange={(e)=>setPayoutCap(e.target.value)} inputMode="decimal"/>
-          <label>Minimum rate floor (local currency per USDT) <Info text={(POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === payoutToken.toLowerCase())?.isUsdt ? "USDT goes across 1:1. No rate needed." : rateLoading ? "Fetching live Textile rate…" : liveRate ? (rateSource === "last" ? "Last Textile trade: " : "Live Textile rate: ") + liveRate + " " + (POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === payoutToken.toLowerCase())?.symbol ?? "") + " per USDT. Updates every minute." : "Textile rate unavailable right now. Set a floor or leave 0 (off).") + " A payout waits if the rate is below your floor."} /></label><input value={minRate} onChange={(e) => setMinRate(e.target.value)} inputMode="decimal" placeholder="0 = off"/>
+          <label>Minimum rate floor (local currency per USDT) <Info text={(POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === payoutToken.toLowerCase())?.isUsdt ? "USDT goes across 1:1. No rate needed." : rateLoading ? "Fetching live Textile rate…" : isTokenPaused(payoutToken) ? "Paused on Textile: no buyers right now. Pocket checks again every minute." : liveRate ? (rateSource === "last" ? "Last Textile trade: " : "Live Textile rate: ") + liveRate + " " + (POCKET_CURRENCIES.find((item) => item.address.toLowerCase() === payoutToken.toLowerCase())?.symbol ?? "") + " per USDT. Updates every minute." : "Textile rate unavailable right now. Set a floor or leave 0 (off).") + " A payout waits if the rate is below your floor."} /></label><input value={minRate} onChange={(e) => setMinRate(e.target.value)} inputMode="decimal" placeholder="0 = off"/>
           <label>Note to receiver <Info text="Public on the blockchain. Up to 80 characters." /></label><textarea maxLength={80} value={receiverNote} onChange={(e)=>setReceiverNote(e.target.value)} placeholder="A short public message"/>
           <label>First payment date and time</label>
           <input type="datetime-local" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
-          <button disabled={busy || rateLoading || !wallet || !readyForWrites} onClick={() => void createPocket()}>Create pocket</button>
+          <button disabled={busy || rateLoading || !wallet || !readyForWrites || isTokenPaused(payoutToken)} onClick={() => void createPocket()}>Create pocket</button>
         </section>}
 
         {tab === "key" && <section className="panel session-panel">
@@ -1815,12 +1885,13 @@ export default function PocketApp() {
                 ? <div className="notice">Agent can't pay this pocket yet. <button className="secondary" disabled={busy || !readyForWrites} onClick={()=>void giveAgentAccess(p)}>Give agent access</button></div>
                 : <div className="notice">Agent key doesn't cover this pocket. Grant a new key.</div>)}
               {usdtBalanceRaw !== null && usdtBalanceRaw < p.amountUsdt + RELAY_FEE_BUFFER_USDT && <div className="notice">Not enough USDT for the next payout. Your wallet has {formatUnits(usdtBalanceRaw, usdtDecimals)} USDT; this pocket needs about {formatUnits(p.amountUsdt + RELAY_FEE_BUFFER_USDT, usdtDecimals)} (payout + small relay fee). The agent will skip it until you top up.</div>}
+              {isTokenPaused(p.payoutToken) && <div className="notice gentle">{currencyDisplayName(POCKET_CURRENCIES.find((c) => c.address.toLowerCase() === p.payoutToken.toLowerCase())?.name ?? "This currency")} is paused on Textile. Payments will retry automatically when buyers return.</div>}
               {p.minOutPerUsdt>0n && p.lastSkippedDue===p.nextDue && p.lastSkippedReason===1 && <div className="notice">Held: rate below your floor. <button className="secondary" disabled={busy || !readyForWrites} onClick={()=>void lowerFloor(p)}>Lower floor</button></div>}
               {editingId === p.id.toString() ? (
                 <div>
                   <label>Name</label><input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
                   <label>Recipient</label><input value={editRecipient} onChange={(e) => setEditRecipient(e.target.value)} />
-                  <label>Receiver gets</label><select value={editPayoutToken} onChange={(e)=>{const token=e.target.value as Address;setEditPayoutToken(token);const currency=POCKET_CURRENCIES.find((item)=>item.address.toLowerCase()===token.toLowerCase());if(currency)setEditPayoutCap("");}}>{POCKET_CURRENCIES.filter((currency)=>currency.payable!==false).map((currency)=><option key={currency.address} value={currency.address}>{currency.name} ({currency.symbol})</option>)}</select>
+                  <label>Receiver gets</label><select value={editPayoutToken} onChange={(e)=>{const token=e.target.value as Address;setEditPayoutToken(token);const currency=POCKET_CURRENCIES.find((item)=>item.address.toLowerCase()===token.toLowerCase());if(currency)setEditPayoutCap("");}}>{POCKET_CURRENCIES.filter((currency)=>currency.payable!==false).map((currency)=>{ const paused = isCurrencyPaused(currency); return <option key={currency.address} value={currency.address} disabled={paused && currency.address.toLowerCase()!==p.payoutToken.toLowerCase() && currency.address.toLowerCase()!==editPayoutToken.toLowerCase()}>{currency.name} ({currency.symbol}){paused ? " · " + PAUSED_TAG : ""}</option>; })}</select>
                   <label>Daily payout cap ({POCKET_CURRENCIES.find((item)=>item.address.toLowerCase()===editPayoutToken.toLowerCase())?.symbol})</label><input value={editPayoutCap} onChange={(e)=>setEditPayoutCap(e.target.value)} inputMode="decimal"/>
                   <label>Note to receiver <Info text="Public on the blockchain. Up to 80 characters." /></label><textarea maxLength={80} value={editNote} onChange={(e)=>setEditNote(e.target.value)}/>
                   {!(p.payoutToken.toLowerCase()===CELO_USDT.toLowerCase()) && <><label>Minimum rate floor (0 = off)</label><input value={editMinRate} onChange={(e)=>setEditMinRate(e.target.value)} inputMode="decimal"/></>}
