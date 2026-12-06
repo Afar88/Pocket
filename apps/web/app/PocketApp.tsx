@@ -128,7 +128,7 @@ type ActivityCache = { payments: PaymentRow[]; walletMoves: WalletMove[] };
 // holds the last trade, used only to size agent-key caps, never shown as a
 // usable rate.
 type TextileRate = { bid: string; source?: "bid" | "last"; available?: boolean };
-const RATE_STATUS_POLL_MS = 60_000;
+const RATE_STATUS_POLL_MS = 20_000;
 const PAUSED_TAG = "Paused · no buyers right now";
 function currencyDisplayName(name: string): string { return name.replace(/\s*\(wrapped\)\s*/i, ""); }
 type CachedTextileRate = { rate: TextileRate; cachedAt: number };
@@ -751,8 +751,11 @@ export default function PocketApp() {
       }
     };
     void check();
-    const timer = window.setInterval(() => void check(), RATE_STATUS_POLL_MS);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    // Skip the check while the tab is in the background; re-check as soon as it's visible again.
+    const timer = window.setInterval(() => { if (!document.hidden) void check(); }, RATE_STATUS_POLL_MS);
+    const onVisible = () => { if (!document.hidden) void check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancelled = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
 
   // USDT payouts never depend on Textile, so they are never paused.
